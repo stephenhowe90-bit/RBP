@@ -1,0 +1,2186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RBP Calculator — Port Fixed Plant</title>
+<style>
+  :root {
+    --brand-red: #e4002b;
+    --brand-dark: #1a1a2e;
+    --extreme: #c0392b; --extreme-bg: #fdecea;
+    --high: #e67e22; --high-bg: #fef3e2;
+    --moderate: #f1c40f; --moderate-bg: #fefde7;
+    --low: #27ae60; --low-bg: #eafaf1;
+    --insig: #95a5a6; --insig-bg: #f4f6f7;
+    --border: #dde1e7;
+    --surface: #f8f9fb;
+    --text: #1c2333;
+    --muted: #6b7280;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; font-size: 14px; color: var(--text); background: #eef0f4; min-height: 100vh; }
+
+  .header { background: var(--brand-dark); color: #fff; padding: 0 24px; display: flex; align-items: center; height: 56px; gap: 20px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+  .header-title { font-size: 14px; color: #c9d0dc; }
+  .header-formula { margin-left: auto; font-size: 12px; color: #8899bb; font-style: italic; }
+
+  .tabs { background: #fff; border-bottom: 2px solid var(--border); display: flex; gap: 0; padding: 0 24px; overflow-x: auto; }
+  .tab { padding: 14px 18px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all 0.15s; white-space: nowrap; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--brand-dark); border-bottom-color: var(--brand-red); }
+
+  .view { display: none; padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .view.active { display: block; }
+
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .card-title { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .card-title .number { background: var(--brand-dark); color: #fff; border-radius: 50%; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; }
+
+  .upload-zone { border: 2px dashed #c5cdd8; border-radius: 8px; padding: 40px; text-align: center; cursor: pointer; transition: all 0.2s; background: var(--surface); }
+  .upload-zone:hover, .upload-zone.drag-over { border-color: var(--brand-red); background: #fff5f5; }
+  .upload-zone .icon { font-size: 36px; margin-bottom: 10px; }
+  .upload-zone h3 { font-size: 15px; margin-bottom: 6px; }
+  .upload-zone p { color: var(--muted); font-size: 13px; }
+  #fileInput { display: none; }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; }
+  .btn-primary { background: var(--brand-dark); color: #fff; }
+  .btn-primary:hover { background: #2d3057; }
+  .btn-success { background: #27ae60; color: #fff; }
+  .btn-success:hover { background: #1e8449; }
+  .btn-warning { background: #e67e22; color: #fff; }
+  .btn-warning:hover { background: #ca6f1e; }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: var(--surface); color: var(--text); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-open { background: #1a6fb5; color: #fff; font-size: 11px; padding: 4px 10px; border-radius: 4px; cursor: pointer; border: none; white-space: nowrap; }
+  .btn-open:hover { background: #155a96; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: var(--brand-dark); color: #c9d0dc; padding: 10px 12px; text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap; position: sticky; top: 0; }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f5f7ff; }
+  .td-notif { font-weight: 700; color: #1a6fb5; font-family: monospace; }
+  .td-equip { font-family: monospace; font-size: 12px; }
+  .td-fm { max-width: 220px; }
+  .td-effect { max-width: 200px; color: var(--muted); font-size: 12px; }
+  .match-badge { display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+  .match-auto { background: #e8f5e9; color: #2e7d32; }
+  .match-none { background: #fce4ec; color: #c62828; }
+  .match-partial { background: #fff3e0; color: #e65100; }
+
+  .band { display: inline-block; padding: 3px 10px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; }
+  .band-EXTREME { background: var(--extreme-bg); color: var(--extreme); border: 1px solid #e57373; }
+  .band-HIGH { background: var(--high-bg); color: var(--high); border: 1px solid #ffb74d; }
+  .band-MODERATE { background: var(--moderate-bg); color: #b7950b; border: 1px solid #f9ca24; }
+  .band-LOW { background: var(--low-bg); color: var(--low); border: 1px solid #81c784; }
+  .band-INSIGNIFICANT { background: var(--insig-bg); color: var(--insig); border: 1px solid #bdbdbd; }
+  .band-PENDING { background: #f0f4ff; color: #5c6bc0; border: 1px solid #9fa8da; }
+
+  .score-cell { font-weight: 700; font-size: 15px; text-align: center; min-width: 36px; }
+  .score-pending { color: var(--muted); font-size: 13px; font-style: italic; }
+
+  .calc-header { background: var(--brand-dark); color: #fff; border-radius: 8px; padding: 16px 20px; margin-bottom: 16px; display: flex; align-items: center; gap: 16px; }
+  .calc-header h2 { font-size: 16px; flex: 1; }
+  .calc-header .back-btn { background: rgba(255,255,255,0.1); color: #c9d0dc; border: 1px solid rgba(255,255,255,0.2); padding: 6px 14px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+  .calc-header .back-btn:hover { background: rgba(255,255,255,0.2); }
+
+  .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .calc-grid { grid-template-columns: 1fr; } }
+
+  .field-row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+  .field-label { min-width: 160px; font-size: 12px; color: var(--muted); font-weight: 600; padding-top: 7px; }
+  .field-value { flex: 1; }
+  input[type=text], input[type=number], input[type=date], select, textarea {
+    width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 5px;
+    font-size: 13px; color: var(--text); background: #fff; font-family: Arial, sans-serif;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #6b7eff; box-shadow: 0 0 0 2px rgba(107,126,255,0.15); }
+  textarea { resize: vertical; min-height: 56px; }
+  select { cursor: pointer; }
+
+  .score-row { display: grid; grid-template-columns: 180px 1fr 60px; gap: 8px; align-items: center; margin-bottom: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .score-row:last-child { border-bottom: none; }
+  .score-label { font-size: 12px; font-weight: 700; color: var(--text); }
+  .score-num { font-size: 20px; font-weight: 700; text-align: center; }
+  .score-1 { color: #27ae60; } .score-2 { color: #2ecc71; } .score-3 { color: #f39c12; }
+  .score-4 { color: #e67e22; } .score-5 { color: #c0392b; }
+
+  .result-panel { background: var(--brand-dark); color: #fff; border-radius: 8px; padding: 20px; text-align: center; }
+  .result-score { font-size: 60px; font-weight: 700; line-height: 1; }
+  .result-label { font-size: 13px; color: #8899bb; margin-top: 4px; }
+  .result-band { font-size: 20px; font-weight: 700; margin-top: 12px; padding: 8px 20px; border-radius: 6px; display: inline-block; }
+  .result-window { font-size: 12px; color: #a0b0c8; margin-top: 8px; }
+  .result-scores { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .rs { background: rgba(255,255,255,0.07); border-radius: 6px; padding: 10px; }
+  .rs-val { font-size: 28px; font-weight: 700; }
+  .rs-key { font-size: 11px; color: #8899bb; margin-top: 2px; }
+
+  .sap-code { background: #1a1a2e; border: 1px solid #3a4060; border-radius: 6px; padding: 12px 14px; font-family: monospace; font-size: 11px; color: #7ecbe7; word-break: break-all; line-height: 1.6; }
+  .copy-btn { margin-top: 8px; }
+
+  .summary-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .summary-item { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 10px 16px; flex: 1; min-width: 100px; }
+  .summary-item .val { font-size: 22px; font-weight: 700; }
+  .summary-item .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .ref-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .ref-table th { background: #f0f2f5; padding: 8px 10px; text-align: left; border-bottom: 2px solid var(--border); font-size: 11px; text-transform: uppercase; color: var(--muted); }
+  .ref-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .ref-table tr:last-child td { border-bottom: none; }
+  .ref-section { margin-bottom: 24px; }
+  .ref-section h3 { font-size: 13px; font-weight: 700; color: var(--brand-dark); margin-bottom: 8px; padding-bottom: 4px; border-bottom: 2px solid var(--brand-red); }
+
+  .notif { position: fixed; bottom: 20px; right: 20px; background: #1a1a2e; color: #fff; padding: 12px 18px; border-radius: 8px; font-size: 13px; z-index: 1000; opacity: 0; transform: translateY(10px); transition: all 0.3s; pointer-events: none; }
+  .notif.show { opacity: 1; transform: translateY(0); }
+
+  .sample-link { color: #1a6fb5; text-decoration: underline; cursor: pointer; font-size: 12px; }
+  .v-breakdown { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .v-chip { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; background: var(--surface); border: 1px solid var(--border); }
+  .text-muted { color: var(--muted); } .text-sm { font-size: 12px; } .mt8 { margin-top: 8px; }
+  .flex { display: flex; align-items: center; } .gap8 { gap: 8px; } .flex-1 { flex: 1; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+  .dot-green { background: #27ae60; }
+
+  /* ===== CONFIG PAGE STYLES ===== */
+  .cfg-section { margin-bottom: 28px; }
+  .cfg-section-title { font-size: 14px; font-weight: 700; color: var(--brand-dark); padding: 10px 0 8px; border-bottom: 2px solid var(--brand-red); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
+  .cfg-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .cfg-table th { background: #f0f2f5; padding: 8px 10px; text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); border-bottom: 2px solid var(--border); }
+  .cfg-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .cfg-table tr:last-child td { border-bottom: none; }
+  .cfg-table input[type=text], .cfg-table input[type=number] { padding: 5px 8px; font-size: 12px; }
+  .cfg-score-badge { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; font-size: 12px; font-weight: 700; color: #fff; flex-shrink: 0; }
+  .cfg-s1 { background: #27ae60; } .cfg-s2 { background: #2ecc71; } .cfg-s3 { background: #f39c12; }
+  .cfg-s4 { background: #e67e22; } .cfg-s5 { background: #c0392b; }
+
+  /* V category accordion */
+  .vcat-block { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; overflow: hidden; }
+  .vcat-header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; background: var(--surface); user-select: none; }
+  .vcat-header:hover { background: #edf0f7; }
+  .vcat-code { font-weight: 700; font-size: 13px; color: var(--brand-dark); min-width: 32px; }
+  .vcat-name-input { flex: 1; padding: 4px 8px; font-size: 13px; font-weight: 600; border: 1px solid transparent; border-radius: 4px; background: transparent; cursor: text; }
+  .vcat-name-input:focus { border-color: var(--border); background: #fff; outline: none; }
+  .vcat-weight-wrap { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .vcat-weight-input { width: 60px; padding: 4px 6px; font-size: 12px; text-align: center; }
+  .vcat-toggle { font-size: 12px; color: var(--muted); margin-left: 8px; transition: transform 0.2s; }
+  .vcat-toggle.open { transform: rotate(180deg); }
+  .vcat-body { display: none; padding: 12px 14px; border-top: 1px solid var(--border); background: #fff; }
+  .vcat-body.open { display: block; }
+  .vcat-desc-input { width: 100%; padding: 5px 8px; font-size: 12px; color: var(--muted); margin-bottom: 10px; font-style: italic; }
+  .vcat-options-table { width: 100%; border-collapse: collapse; }
+  .vcat-options-table td { padding: 4px 6px; border-bottom: 1px solid #f0f2f5; vertical-align: middle; }
+  .vcat-options-table tr:last-child td { border-bottom: none; }
+  .vcat-options-table input { padding: 4px 8px; font-size: 12px; }
+
+  /* Weight total indicator */
+  .weight-total { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; margin-top: 10px; }
+  .weight-total.ok { background: #e8f5e9; color: #2e7d32; }
+  .weight-total.warn { background: #fce4ec; color: #c62828; }
+
+  /* Band config */
+  .band-cfg-row { display: grid; grid-template-columns: 130px 100px 1fr; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .band-cfg-row:last-child { border-bottom: none; }
+
+  /* ===== SHUTDOWN LIST & FORM ===== */
+  .sd-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+  .sd-header h1 { font-size:20px; font-weight:700; color:var(--brand-dark); }
+  .sd-header p  { font-size:13px; color:var(--muted); margin-top:3px; }
+
+  .sd-empty { text-align:center; padding:60px 24px; }
+  .sd-empty .icon { font-size:48px; margin-bottom:16px; }
+  .sd-empty h3 { font-size:16px; color:var(--text); margin-bottom:8px; }
+  .sd-empty p { color:var(--muted); font-size:13px; }
+
+  .sd-card { background:#fff; border:1px solid var(--border); border-radius:8px; padding:16px 20px; margin-bottom:10px; cursor:pointer; transition:all 0.15s; display:flex; align-items:center; gap:16px; }
+  .sd-card:hover { border-color:var(--brand-dark); box-shadow:0 2px 8px rgba(0,0,0,0.1); }
+  .sd-card-main { flex:1; min-width:0; }
+  .sd-card-name { font-size:15px; font-weight:700; color:var(--brand-dark); margin-bottom:4px; }
+  .sd-card-meta { font-size:12px; color:var(--muted); display:flex; gap:14px; flex-wrap:wrap; }
+  .sd-card-stats { display:flex; gap:16px; align-items:center; }
+  .sd-stat { text-align:center; min-width:44px; }
+  .sd-stat .n { font-size:18px; font-weight:700; }
+  .sd-stat .l { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.4px; }
+
+  .sd-status { display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700; }
+  .sd-status-Draft    { background:#f0f4ff; color:#5c6bc0; border:1px solid #9fa8da; }
+  .sd-status-Active   { background:#e3f2fd; color:#1565c0; border:1px solid #90caf9; }
+  .sd-status-Complete { background:#e8f5e9; color:#2e7d32; border:1px solid #81c784; }
+
+  .sd-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media(max-width:640px){ .sd-form-grid { grid-template-columns:1fr; } }
+  .sd-form-field label { display:block; font-size:11px; font-weight:700; text-transform:uppercase; color:var(--muted); margin-bottom:4px; letter-spacing:0.4px; }
+  .sd-form-field input, .sd-form-field select, .sd-form-field textarea { width:100%; }
+  .sd-form-field textarea { height:60px; resize:vertical; }
+
+  .sd-banner { background:var(--brand-dark); color:#fff; border-radius:8px; padding:12px 18px; margin-bottom:14px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .sd-banner-info { flex:1; min-width:0; }
+  .sd-banner-name { font-size:15px; font-weight:700; margin-bottom:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sd-banner-meta { font-size:12px; color:#8899bb; display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .sd-banner-actions { display:flex; gap:8px; flex-shrink:0; }
+
+  /* Config action bar */
+  .cfg-actions { position: sticky; bottom: 0; background: #fff; border-top: 2px solid var(--border); padding: 14px 20px; display: flex; gap: 10px; align-items: center; margin: 0 -20px -20px; border-radius: 0 0 8px 8px; }
+  .cfg-unsaved { font-size: 12px; color: #e67e22; font-style: italic; display: none; }
+  .cfg-unsaved.visible { display: block; }
+
+</style>
+</head>
+<body>
+
+<div class="header">
+  <span class="header-title">RBP Calculator — Port Fixed Plant Maintenance</span>
+  <span class="header-formula">C × L × V  |  20-Week Shutdown Cycles</span>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showView('shutdowns')">🗂️ Main Work Centre</div>
+  <div class="tab" onclick="openStandaloneCalc()">🔢 RBP Calculator</div>
+  <div class="tab" onclick="showView('reference')">📖 Scoring Reference</div>
+  <div class="tab" onclick="showView('equipdb')">🏗️ Equipment Database</div>
+  <div class="tab" onclick="showView('config')">⚙️ Configuration</div>
+</div>
+
+<!-- ===== SHUTDOWNS VIEW ===== -->
+<div id="view-shutdowns" class="view active">
+  <div class="sd-header">
+    <div>
+      <h1>Main Work Centre</h1>
+      <p>RBP assessment records by Plant and Main Work Centre</p>
+    </div>
+    <button class="btn btn-primary" onclick="startNewShutdown()">＋ New Work Order List</button>
+  </div>
+  <div id="sdStats" class="summary-bar" style="display:none"></div>
+  <div id="sdList"></div>
+</div>
+
+<!-- ===== BULK VIEW ===== -->
+<div id="view-bulk" class="view">
+
+  <!-- Active shutdown banner -->
+  <div id="sdBulkBanner" class="sd-banner" style="display:none">
+    <div class="sd-banner-info">
+      <div class="sd-banner-name" id="sdBannerName">—</div>
+      <div class="sd-banner-meta" id="sdBannerMeta"></div>
+    </div>
+    <div class="sd-banner-actions">
+      <button class="btn btn-ghost btn-sm" style="color:#c9d0dc;border-color:#3a4060" onclick="saveShutdownProgress()">💾 Save Progress</button>
+      <button class="btn btn-ghost btn-sm" style="color:#c9d0dc;border-color:#3a4060" onclick="showView('shutdowns')">← Main Work Centre</button>
+    </div>
+  </div>
+
+  <!-- Step 1: Create Shutdown -->
+  <div id="createSdSection">
+    <div class="card">
+      <div class="card-title"><span class="number">1</span> Create New Work Order List</div>
+      <div class="sd-form-grid">
+        <div class="sd-form-field">
+          <label>Main Work Centre *</label>
+          <input type="text" id="sdWorkCentre" placeholder="e.g. MECH-E1, ELEC-E1">
+        </div>
+        <div class="sd-form-field">
+          <label>SAP Plant</label>
+          <input type="text" id="sdPlant" placeholder="e.g. 1010 — Port Hedland">
+        </div>
+        <div class="sd-form-field">
+          <label>Site / Area</label>
+          <input type="text" id="sdSite" placeholder="e.g. Stockyard — Lump Circuit">
+        </div>
+        <div class="sd-form-field">
+          <label>Planned Date</label>
+          <input type="date" id="sdDate">
+        </div>
+        <div class="sd-form-field">
+          <label>Status</label>
+          <select id="sdStatus">
+            <option value="Draft">Draft</option>
+            <option value="Active">Active</option>
+            <option value="Complete">Complete</option>
+          </select>
+        </div>
+        <div class="sd-form-field" style="grid-column:1/-1">
+          <label>Description / Scope Notes</label>
+          <textarea id="sdDesc" placeholder="Scope, objectives, circuit area..."></textarea>
+        </div>
+      </div>
+      <div style="margin-top:16px;display:flex;gap:10px;align-items:center;">
+        <button class="btn btn-primary" onclick="createShutdown()">Continue to Upload CSV →</button>
+        <button class="btn btn-ghost" onclick="showView('shutdowns')">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2: Upload CSV -->
+  <div id="upload-section" style="display:none">
+    <div class="card">
+      <div class="card-title"><span class="number">2</span> Upload SAP Notifications / Work Orders</div>
+      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()" ondragover="handleDrag(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+        <div class="icon">📤</div>
+        <h3>Drop CSV file here or click to browse</h3>
+        <p>Required columns: <strong>Notification</strong>, <strong>Equipment_ID</strong>, <strong>Equipment_Description</strong>, <strong>Long_Text</strong>, <strong>Creation_Date</strong>, <strong>Duration_Hours</strong></p>
+        <p class="mt8"><span class="sample-link" onclick="downloadSample(event)">⬇ Download sample CSV template</span></p>
+      </div>
+      <input type="file" id="fileInput" accept=".csv" onchange="handleFileInput(event)">
+    </div>
+  </div>
+
+  <!-- Step 3: Results -->
+  <div id="bulk-results" style="display:none">
+    <div class="summary-bar" id="summaryBar"></div>
+    <div class="card">
+      <div class="flex gap8" style="margin-bottom:14px; flex-wrap:wrap;">
+        <div class="card-title" style="margin-bottom:0; flex:1">Results — <span id="resultCount">0</span> Notifications</div>
+        <button class="btn btn-ghost btn-sm" onclick="exportResults()">⬇ Export CSV</button>
+        <button class="btn btn-ghost btn-sm" onclick="resetBulk()">✕ Clear Notifications</button>
+        <button class="btn btn-warning btn-sm" onclick="document.getElementById('syncFileInput').click()" title="Import updated CSV — retains scored notifications still in file, removes completed ones, adds new ones">🔄 Sync CSV</button>
+<button class="btn btn-primary btn-sm" onclick="document.getElementById('fileInput').click()">⬆ Replace CSV</button>
+        <input type="file" id="syncFileInput" accept=".csv" style="display:none" onchange="handleSyncFileInput(event)">
+      </div>
+      <div style="margin-bottom:12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <input type="text" placeholder="Search notifications, equipment, failure modes..." id="bulkSearch" oninput="filterBulk()" style="max-width:340px; flex:1">
+        <select id="bandFilter" onchange="filterBulk()" style="width:160px;">
+          <option value="">All Bands</option>
+          <option value="EXTREME">EXTREME</option><option value="HIGH">HIGH</option>
+          <option value="MODERATE">MODERATE</option><option value="LOW">LOW</option>
+          <option value="INSIGNIFICANT">INSIGNIFICANT</option><option value="PENDING">Pending L+V</option>
+        </select>
+        <select id="matchFilter" onchange="filterBulk()" style="width:140px;">
+          <option value="">All Matches</option>
+          <option value="auto">Auto Matched</option><option value="none">No Match</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table id="bulkTable">
+          <thead>
+            <tr>
+              <th>Notif / WO</th><th>Equipment ID</th><th>Description</th>
+              <th>Matched Failure Mode</th><th>Failure Effect</th><th>Match</th>
+              <th style="text-align:center">C</th><th style="text-align:center">L</th>
+              <th style="text-align:center">V</th><th style="text-align:center">RBP</th>
+              <th>Band</th><th>Recommended Window</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="bulkBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CALCULATOR VIEW ===== -->
+<div id="view-calculator" class="view">
+  <div class="calc-header">
+    <h2 id="calcTitle">RBP Calculator — Individual Notification</h2>
+    <button class="back-btn" onclick="backToBulk()" id="backBtn" style="display:none">← Back to Work Order List</button>
+    <button class="btn btn-ghost btn-sm" onclick="resetCalc()" style="color:#c9d0dc; border-color:#3a4060;">↺ Reset</button>
+  </div>
+  <div class="calc-grid">
+    <div>
+      <div class="card">
+        <div class="card-title"><span class="number">1</span> Work Identification</div>
+        <div class="field-row"><div class="field-label">SAP Notification No.</div><div class="field-value"><input type="text" id="sapNotif" placeholder="e.g. 10456789" oninput="updateSAPCode()"></div></div>
+        <div class="field-row"><div class="field-label">Equipment ID / Tag</div><div class="field-value">
+          <select id="equipSelect" onchange="onEquipSelect()"><option value="">— Select equipment —</option></select>
+        </div></div>
+        <div class="field-row"><div class="field-label">Equipment Description</div><div class="field-value"><input type="text" id="equipDesc" placeholder="Auto-filled from database" oninput="updateSAPCode()"></div></div>
+        <div class="field-row"><div class="field-label">Location / Area</div><div class="field-value"><input type="text" id="equipLoc" placeholder="Auto-filled" oninput="updateSAPCode()"></div></div>
+        <div class="field-row"><div class="field-label">Asset Criticality</div><div class="field-value">
+          <select id="equipCrit" onchange="updateSAPCode()"><option value="">—</option><option>A</option><option>B</option><option>C</option></select>
+        </div></div>
+        <div class="field-row"><div class="field-label">Date Raised</div><div class="field-value"><input type="date" id="dateRaised" oninput="updateSAPCode()"></div></div>
+        <div class="field-row"><div class="field-label">Reported By</div><div class="field-value"><input type="text" id="reportedBy"></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="number">2</span> Defect & Failure Description</div>
+        <div class="field-row"><div class="field-label">Failure Mode (FM)</div><div class="field-value">
+          <select id="fmSelect" onchange="onFMSelect()" style="margin-bottom:6px"><option value="">— Select or type below —</option></select>
+          <input type="text" id="fmText" placeholder="Or enter manually" oninput="updateSAPCode()">
+        </div></div>
+        <div class="field-row"><div class="field-label">Failure Effect (E)</div><div class="field-value">
+          <textarea id="feText" placeholder="Describe the failure effect" oninput="updateSAPCode()"></textarea>
+        </div></div>
+        <div class="field-row"><div class="field-label">Long Text / Notes</div><div class="field-value">
+          <textarea id="longText" placeholder="Additional defect notes from SAP notification"></textarea>
+        </div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="number">3</span> Consequence Scoring (C) — highest category drives score</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:12px; background:var(--surface); padding:10px; border-radius:6px;">
+          <div><div class="text-sm text-muted">WO Duration (h)</div><input type="number" id="woDuration" placeholder="50" min="0" oninput="calcProductionLoss()" style="margin-top:4px"></div>
+          <div><div class="text-sm text-muted">Capacity (t/h)</div><input type="number" id="capacity" placeholder="5000" min="0" oninput="calcProductionLoss()" style="margin-top:4px"></div>
+          <div><div class="text-sm text-muted">Production Loss (t)</div><input type="number" id="prodLoss" placeholder="Auto" oninput="onProdLossChange()" style="margin-top:4px; background:#f0f8ff;"></div>
+        </div>
+        <div class="score-row">
+          <div class="score-label">CS — Safety</div>
+          <select id="csScore" onchange="calcConsequence()"></select>
+          <div class="score-num score-1" id="csNum">1</div>
+        </div>
+        <div class="score-row">
+          <div class="score-label">CP — Production</div>
+          <select id="cpScore" onchange="calcConsequence()"></select>
+          <div class="score-num score-1" id="cpNum">1</div>
+        </div>
+        <div class="score-row">
+          <div class="score-label">CC — Maint. Cost</div>
+          <select id="ccScore" onchange="calcConsequence()"></select>
+          <div class="score-num score-1" id="ccNum">1</div>
+        </div>
+        <div class="score-row">
+          <div class="score-label">CQ — Product Quality</div>
+          <select id="cqScore" onchange="calcConsequence()"></select>
+          <div class="score-num score-1" id="cqNum">1</div>
+        </div>
+        <hr class="divider">
+        <div class="score-row" style="background:var(--surface); border-radius:6px; padding:8px 10px; border-bottom:none;">
+          <div class="score-label" style="font-size:13px;">C — CONSEQUENCE SCORE</div>
+          <div id="cDriver" class="text-sm text-muted" style="padding-left:4px">Driven by: Safety</div>
+          <div class="score-num score-1" id="cFinal" style="font-size:28px;">1</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-title"><span class="number">4</span> Likelihood Scoring (L) — time to failure vs shutdown cycle</div>
+        <div class="score-row" style="border-bottom:none">
+          <div class="score-label">L — Likelihood</div>
+          <select id="lScore" onchange="calcRBP()"></select>
+          <div class="score-num score-1" id="lNum">1</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="number">5</span> Vulnerability Scoring (V) — sub-categories, weighted average</div>
+        <div id="vScoreRows"></div>
+        <hr class="divider">
+        <div class="score-row" style="background:var(--surface); border-radius:6px; padding:8px 10px; border-bottom:none;">
+          <div class="score-label" style="font-size:13px;">V — VULNERABILITY SCORE</div>
+          <div id="vLabel" class="text-sm text-muted">Very Low</div>
+          <div class="score-num score-1" id="vFinal" style="font-size:28px;">1.0</div>
+        </div>
+        <div class="v-breakdown" id="vBreakdown"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="number">6</span> RBP Result</div>
+        <div class="result-panel">
+          <div class="result-scores">
+            <div class="rs"><div class="rs-val" id="rC">1</div><div class="rs-key">Consequence (C)</div></div>
+            <div class="rs"><div class="rs-val" id="rL">1</div><div class="rs-key">Likelihood (L)</div></div>
+            <div class="rs"><div class="rs-val" id="rV">1.0</div><div class="rs-key">Vulnerability (V)</div></div>
+          </div>
+          <div class="result-score" id="resultScore">1</div>
+          <div class="result-label">RBP Score = C × L × V</div>
+          <div class="result-band band-INSIGNIFICANT" id="resultBand">INSIGNIFICANT</div>
+          <div class="result-window" id="resultWindow">Opportunistic — available capacity only</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="number">7</span> SAP Notification Code</div>
+        <div class="sap-code" id="sapCodeDisplay">—</div>
+        <button class="btn btn-ghost btn-sm copy-btn" onclick="copySAPCode()">📋 Copy to clipboard</button>
+        <button class="btn btn-primary btn-sm copy-btn" onclick="saveToList()" id="saveBtn" style="display:none">💾 Save to Work Order List</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== REFERENCE VIEW ===== -->
+<div id="view-reference" class="view">
+  <div class="card">
+    <div class="ref-section">
+      <h3>C — Consequence Scoring</h3>
+      <table class="ref-table">
+        <thead><tr><th>Score</th><th>Label</th><th>Production Loss</th><th>Safety</th><th>Maint. Cost</th><th>Quality</th></tr></thead>
+        <tbody id="refCBody"></tbody>
+      </table>
+    </div>
+    <div class="ref-section">
+      <h3>L — Likelihood Scoring</h3>
+      <table class="ref-table">
+        <thead><tr><th>Score</th><th>Label</th><th>Time to Failure</th><th>SD Relationship</th><th>Planning Action</th></tr></thead>
+        <tbody id="refLBody"></tbody>
+      </table>
+    </div>
+    <div class="ref-section">
+      <h3>RBP Priority Bands (Score = C × L × V)</h3>
+      <table class="ref-table">
+        <thead><tr><th>Band</th><th>Min Score</th><th>Execution Window</th></tr></thead>
+        <tbody id="refBandBody"></tbody>
+      </table>
+    </div>
+    <div class="ref-section">
+      <h3>V — Vulnerability Sub-categories</h3>
+      <table class="ref-table">
+        <thead><tr><th>Code</th><th>Sub-Category</th><th>Weight</th><th style="text-align:center">1</th><th style="text-align:center">2</th><th style="text-align:center">3</th><th style="text-align:center">4</th><th style="text-align:center">5</th></tr></thead>
+        <tbody id="refVBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== EQUIPMENT DB VIEW ===== -->
+<div id="view-equipdb" class="view">
+
+  <!-- Upload Panel -->
+  <div id="equipUploadPanel" class="card" style="display:none; border:2px solid var(--primary);">
+    <div class="card-title" style="margin-bottom:12px;">📤 Bulk Upload Equipment Records</div>
+
+    <!-- Mode selector -->
+    <div style="display:flex; gap:24px; margin-bottom:14px; font-size:13px;">
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
+        <input type="radio" name="equipImportMode" value="append" checked> Append — add new records alongside existing
+      </label>
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:600; color:#c0392b;">
+        <input type="radio" name="equipImportMode" value="replace"> Replace All — clear database and replace with CSV data
+      </label>
+    </div>
+
+    <!-- Drop zone -->
+    <div id="equipDropZone" class="drop-zone" onclick="document.getElementById('equipFileInput').click()"
+         ondragover="event.preventDefault(); this.classList.add('dragover')"
+         ondragleave="this.classList.remove('dragover')"
+         ondrop="event.preventDefault(); this.classList.remove('dragover'); handleEquipFileDrop(event)">
+      <div class="drop-icon">📂</div>
+      <div class="drop-title">Drop CSV file here or click to browse</div>
+      <div class="drop-sub">Required columns: Equipment_ID, Description, Location, Criticality, Capacity_t_h, Parent_ID, Failure_Mode, Failure_Effect, Severity</div>
+      <input type="file" id="equipFileInput" accept=".csv" style="display:none" onchange="handleEquipFileSelect(event)">
+    </div>
+
+    <!-- Preview area -->
+    <div id="equipPreviewArea" style="display:none; margin-top:14px;">
+      <div id="equipPreviewMsg" style="font-size:13px; margin-bottom:8px; font-weight:600;"></div>
+      <div class="table-wrap" style="max-height:240px; overflow-y:auto;">
+        <table>
+          <thead>
+            <tr><th>Equipment ID</th><th>Description</th><th>Location</th><th>Crit.</th><th>Capacity</th><th>Failure Mode</th><th>Failure Effect</th><th>Severity</th><th>Status</th></tr>
+          </thead>
+          <tbody id="equipPreviewBody"></tbody>
+        </table>
+      </div>
+      <div style="display:flex; gap:10px; margin-top:12px;">
+        <button class="btn btn-primary" onclick="confirmEquipImport()">✅ Confirm Import</button>
+        <button class="btn btn-secondary" onclick="cancelEquipImport()">✖ Cancel</button>
+      </div>
+    </div>
+
+    <!-- Error area -->
+    <div id="equipUploadError" style="display:none; margin-top:10px; padding:10px 14px; background:#fdf0f0; border:1px solid #e74c3c; border-radius:6px; font-size:13px; color:#c0392b;"></div>
+  </div>
+
+  <!-- Main table card -->
+  <div class="card">
+    <div class="flex gap8" style="margin-bottom:12px; flex-wrap:wrap; align-items:center;">
+      <div class="card-title" style="margin-bottom:0; flex:1">
+        Equipment Database — Port Fixed Plant
+        <span id="equipRecordCount" style="font-size:12px; font-weight:400; color:var(--muted); margin-left:10px;"></span>
+      </div>
+      <input type="text" placeholder="Search equipment, failure modes..." id="dbSearch" oninput="filterDB()" style="max-width:260px;">
+      <button class="btn btn-secondary" onclick="downloadEquipTemplate()" title="Download CSV template">⬇ Template</button>
+      <button class="btn btn-primary" onclick="toggleEquipUploadPanel()" id="equipUploadBtn">📤 Upload CSV</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Equipment ID</th><th>Description</th><th>Location</th><th>Crit.</th><th>Capacity</th><th>Failure Mode</th><th>Failure Effect</th><th>Severity</th></tr>
+        </thead>
+        <tbody id="dbBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CONFIGURATION VIEW ===== -->
+<div id="view-config" class="view">
+
+  <div id="cfgContent">
+  <div class="card">
+    <!-- Site Settings -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">Site Settings</div>
+      <div style="display:flex; align-items:center; gap:12px; font-size:13px;">
+        <label style="font-weight:600; color:var(--muted);">Shutdown Cycle Length</label>
+        <input type="number" id="cfgShutdownCycle" min="1" max="52" style="width:80px;" oninput="markUnsaved()">
+        <span class="text-muted">weeks</span>
+      </div>
+    </div>
+
+    <!-- Consequence -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">
+        <span>Consequence Scoring Criteria (C)</span>
+        <span class="text-sm text-muted" style="font-weight:400">Edit labels and thresholds for each score level</span>
+      </div>
+      <table class="cfg-table" id="cfgConsequenceTable">
+        <thead>
+          <tr>
+            <th style="width:40px">Score</th>
+            <th style="width:110px">Label</th>
+            <th>Safety Outcome</th>
+            <th style="width:160px">Production Upper Bound (t)</th>
+            <th style="width:160px">Maint. Cost Upper Bound ($)</th>
+            <th style="width:140px">Quality Upper Bound (h)</th>
+          </tr>
+        </thead>
+        <tbody id="cfgConseqBody"></tbody>
+      </table>
+      <p class="text-sm text-muted mt8">Score 5 is the top band — upper bounds for score 5 are automatic (everything above score 4).</p>
+    </div>
+
+    <!-- Likelihood -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">
+        <span>Likelihood Scoring Criteria (L)</span>
+        <span class="text-sm text-muted" style="font-weight:400">Edit time windows and descriptors for each score level</span>
+      </div>
+      <table class="cfg-table" id="cfgLikelihoodTable">
+        <thead>
+          <tr>
+            <th style="width:40px">Score</th>
+            <th style="width:120px">Label</th>
+            <th>Time to Failure</th>
+            <th>Shutdown Relationship</th>
+            <th>Planning Action</th>
+          </tr>
+        </thead>
+        <tbody id="cfgLikeliBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Vulnerability -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">
+        <span>Vulnerability Sub-categories (V)</span>
+        <span class="text-sm text-muted" style="font-weight:400">Edit names, weights and scoring descriptions — click a category to expand</span>
+      </div>
+      <div id="cfgVcatList"></div>
+      <div class="weight-total ok" id="weightTotal">✓ Weights sum to 100%</div>
+    </div>
+
+    <!-- Bands -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">
+        <span>Priority Band Thresholds</span>
+        <span class="text-sm text-muted" style="font-weight:400">Min score defines the lower boundary of each band</span>
+      </div>
+      <div style="max-width:600px;">
+        <div style="display:grid; grid-template-columns:130px 100px 1fr; gap:8px; font-size:11px; font-weight:700; text-transform:uppercase; color:var(--muted); padding:0 0 6px; border-bottom:2px solid var(--border); margin-bottom:4px;">
+          <span>Band</span><span>Min Score</span><span>Execution Window</span>
+        </div>
+        <div id="cfgBandList"></div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="cfg-actions">
+      <button class="btn btn-success" onclick="applyConfig()">✓ Apply Changes</button>
+      <button class="btn btn-warning" onclick="resetConfig()">↺ Reset to Defaults</button>
+      <span style="flex:1;"></span>
+<span class="cfg-unsaved" id="cfgUnsaved">⚠ Unsaved changes</span>
+    </div>
+  </div>
+  </div><!-- end cfgContent -->
+</div>
+
+<div class="notif" id="notification"></div>
+
+<script>
+// =============================================
+// EQUIPMENT DATABASE
+// =============================================
+const EQUIP_DB = [
+  {id:'CD-1101-DR',desc:'Rotary Drive Motor — 450kW Main Drive',loc:'Inloading — Rail Receival',crit:'A',cap:8000,parent:'CD-1101',fm:'Winding insulation breakdown — phase-to-phase short',fe:'Car dumper cannot rotate; entire rail receival halted, no ore into plant (24–48h motor rewind/swap)',sev:'High'},
+  {id:'CD-1101-DR',desc:'Rotary Drive Motor — 450kW Main Drive',loc:'Inloading — Rail Receival',crit:'A',cap:8000,parent:'CD-1101',fm:'Bearing failure — DE/NDE bearing seizure',fe:'Excessive vibration triggers protection trip; motor offline until bearing replaced (8–12h)',sev:'High'},
+  {id:'CD-1101-DR',desc:'Rotary Drive Motor — 450kW Main Drive',loc:'Inloading — Rail Receival',crit:'A',cap:5000,parent:'CD-1101',fm:'Cooling fan failure — blocked or fractured impeller',fe:'Motor overheating at sustained load; forced derating or shutdown to prevent winding damage',sev:'Medium'},
+  {id:'CD-1101-HY',desc:'Hydraulic Clamp System — Wagon Hold-Down',loc:'Inloading — Rail Receival',crit:'A',cap:5000,parent:'CD-1101',fm:'Hydraulic pump cavitation — internal erosion',fe:'Clamp pressure lost; cannot secure wagons, tippler offline (pump swap 6–12h)',sev:'High'},
+  {id:'CD-1101-HY',desc:'Hydraulic Clamp System — Wagon Hold-Down',loc:'Inloading — Rail Receival',crit:'A',cap:5000,parent:'CD-1101',fm:'Cylinder seal failure — rod seal extrusion',fe:'Clamp drift under load; wagon not held securely, safety interlock trips dumper offline',sev:'High'},
+  {id:'CD-1101-HY',desc:'Hydraulic Clamp System — Wagon Hold-Down',loc:'Inloading — Rail Receival',crit:'A',cap:5000,parent:'CD-1101',fm:'Proportional valve spool sticking',fe:'Erratic clamp pressure; intermittent trips, reduced dumper availability',sev:'Medium'},
+  {id:'CD-1101-PO',desc:'Positioner Arm — Wagon Alignment Mechanism',loc:'Inloading — Rail Receival',crit:'B',cap:5000,parent:'CD-1101',fm:'Pivot pin wear — excessive radial clearance',fe:'Positioner misalignment; wagon not centred, risk of structural contact during rotation',sev:'Medium'},
+  {id:'CD-1101-PO',desc:'Positioner Arm — Wagon Alignment Mechanism',loc:'Inloading — Rail Receival',crit:'B',cap:5000,parent:'CD-1101',fm:'Hydraulic actuator rod bend',fe:'Arm cannot fully extend/retract; manual intervention required, cycle time increase',sev:'Medium'},
+  {id:'CD-1101-PO',desc:'Positioner Arm — Wagon Alignment Mechanism',loc:'Inloading — Rail Receival',crit:'B',cap:5000,parent:'CD-1101',fm:'Proximity sensor failure — position feedback lost',fe:'PLC cannot confirm wagon position; safety interlock prevents dumper rotation',sev:'Low'},
+  {id:'ST-3101-SB',desc:'Slew Bearing — Radial Rotation Assembly',loc:'Stockyard A — Lump Circuit',crit:'A',cap:5000,parent:'ST-3101',fm:'Raceway spalling — rolling element fatigue',fe:'Stacker cannot slew; locked in single position, reduced stockpile coverage (bearing swap 72h+)',sev:'High'},
+  {id:'ST-3101-SB',desc:'Slew Bearing — Radial Rotation Assembly',loc:'Stockyard A — Lump Circuit',crit:'A',cap:5000,parent:'ST-3101',fm:'Seal degradation — ingress of fines and moisture',fe:'Accelerated bearing wear; grease contamination, reduced remaining useful life',sev:'Medium'},
+  {id:'ST-3101-SB',desc:'Slew Bearing — Radial Rotation Assembly',loc:'Stockyard A — Lump Circuit',crit:'A',cap:5000,parent:'ST-3101',fm:'Bolt preload loss — foundation bolt relaxation',fe:'Bearing housing movement under load; vibration alarm, forced shutdown for retorque',sev:'Medium'},
+  {id:'ST-3101-BC',desc:'Boom Conveyor — Luffing Belt System',loc:'Stockyard A — Lump Circuit',crit:'A',cap:5000,parent:'ST-3101',fm:'Belt splice failure — adhesion loss at vulcanised joint',fe:'Boom conveyor shutdown; stacker offline until emergency splice completed (8–12h)',sev:'High'},
+  {id:'ST-3101-BC',desc:'Boom Conveyor — Luffing Belt System',loc:'Stockyard A — Lump Circuit',crit:'A',cap:5000,parent:'ST-3101',fm:'Idler bearing seizure — return idler shell lock-up',fe:'Belt damage from seized roller; requires belt patch and idler replacement',sev:'Medium'},
+  {id:'ST-3101-BC',desc:'Boom Conveyor — Luffing Belt System',loc:'Stockyard A — Lump Circuit',crit:'A',cap:5000,parent:'ST-3101',fm:'Belt tracking failure — chronic misalignment',fe:'Spillage from boom; material loss, cleanup required, potential belt edge damage',sev:'Low'},
+  {id:'ST-3101-TG',desc:'Travel Gearbox — Long-Travel Drive',loc:'Stockyard A — Lump Circuit',crit:'B',cap:5000,parent:'ST-3101',fm:'Gear tooth pitting — contact fatigue',fe:'Increased vibration and noise; gearbox degradation, planned replacement at next SD (48h swap)',sev:'Medium'},
+  {id:'ST-3101-TG',desc:'Travel Gearbox — Long-Travel Drive',loc:'Stockyard A — Lump Circuit',crit:'B',cap:5000,parent:'ST-3101',fm:'Output shaft seal failure — oil leak',fe:'Lubricant loss; gearbox runs dry if undetected, risk of catastrophic gear failure',sev:'Medium'},
+  {id:'ST-3101-TG',desc:'Travel Gearbox — Long-Travel Drive',loc:'Stockyard A — Lump Circuit',crit:'B',cap:5000,parent:'ST-3101',fm:'Input coupling failure — elastomer element deterioration',fe:'Drive disconnected; stacker cannot travel, locked in position until coupling replaced (4–6h)',sev:'Low'},
+  {id:'RC-3201-BW',desc:'Bucket Wheel Gearbox — Planetary Drive',loc:'Stockyard B — Fines Circuit',crit:'A',cap:5000,parent:'RC-3201',fm:'Gear tooth spalling — planetary stage failure',fe:'Reclaimer offline; reduced reclaim capacity, ship loading delays (48h+ gearbox swap)',sev:'High'},
+  {id:'RC-3201-BW',desc:'Bucket Wheel Gearbox — Planetary Drive',loc:'Stockyard B — Fines Circuit',crit:'A',cap:5000,parent:'RC-3201',fm:'Bearing failure — planet carrier bearing seizure',fe:'Gearbox locks up; bucket wheel stops, emergency shutdown, extended outage',sev:'High'},
+  {id:'RC-3201-BW',desc:'Bucket Wheel Gearbox — Planetary Drive',loc:'Stockyard B — Fines Circuit',crit:'A',cap:5000,parent:'RC-3201',fm:'Oil cooler tube blockage — reduced heat rejection',fe:'Gearbox overheating at rated load; forced derating or shutdown to prevent damage',sev:'Medium'},
+  {id:'RC-3201-SB',desc:'Slew Bearing — Radial Rotation Assembly',loc:'Stockyard B — Fines Circuit',crit:'A',cap:5000,parent:'RC-3201',fm:'Raceway cracking — fatigue crack initiation',fe:'Slew operation restricted; reclaimer limited arc, reduced reclaim rate',sev:'High'},
+  {id:'RC-3201-SB',desc:'Slew Bearing — Radial Rotation Assembly',loc:'Stockyard B — Fines Circuit',crit:'A',cap:5000,parent:'RC-3201',fm:'Gear ring fatigue crack — slew ring tooth fracture',fe:'Slew ring fracture risk; emergency shutdown, extended repair outage',sev:'High'},
+  {id:'RC-3201-SB',desc:'Slew Bearing — Radial Rotation Assembly',loc:'Stockyard B — Fines Circuit',crit:'A',cap:5000,parent:'RC-3201',fm:'Seal failure — ingress contamination',fe:'Accelerated wear, contaminated lubricant, reduced bearing life',sev:'Medium'},
+  {id:'SL-4101-DR',desc:'Ship Loader Drive Gearbox — Main Conveyor Drive',loc:'Wharf — Berth 1',crit:'A',cap:8000,parent:'SL-4101',fm:'Sun gear failure — planetary stage',fe:'Ship loader conveyor stops; berth offline, vessel detention penalty, lost throughput (72h+ gearbox)',sev:'High'},
+  {id:'SL-4101-DR',desc:'Ship Loader Drive Gearbox — Main Conveyor Drive',loc:'Wharf — Berth 1',crit:'A',cap:8000,parent:'SL-4101',fm:'High-speed shaft bearing failure',fe:'Gearbox vibration; overload trip, ship loading halted until bearing replaced (8–16h)',sev:'High'},
+  {id:'SL-4101-LF',desc:'Luffing Mechanism — Hydraulic Cylinder Assembly',loc:'Wharf — Berth 1',crit:'A',cap:8000,parent:'SL-4101',fm:'Cylinder piston seal failure — internal bypass',fe:'Luffing drift under load; boom drops, safety interlock trips ship loader offline',sev:'High'},
+  {id:'SL-4101-LF',desc:'Luffing Mechanism — Hydraulic Cylinder Assembly',loc:'Wharf — Berth 1',crit:'A',cap:8000,parent:'SL-4101',fm:'Counterweight cable fraying — fatigue at end termination',fe:'Cable replacement required; crane shutdown, specialist rope access required',sev:'Medium'}
+];
+
+// =============================================
+// DEFAULT CONFIG (source of truth for reset)
+// =============================================
+const DEFAULT_CONFIG = {
+  shutdownCycle: 20,
+  consequence: [
+    {score:1, label:'Negligible',   safety:'No H&S risk',             productionMax:6720,   costMax:150000,  qualityMax:2},
+    {score:2, label:'Minor',        safety:'First Aid treatment',      productionMax:26880,  costMax:280000,  qualityMax:6},
+    {score:3, label:'Moderate',     safety:'Medical treatment injury', productionMax:53760,  costMax:640000,  qualityMax:18},
+    {score:4, label:'Significant',  safety:'Classified / LTI',         productionMax:107520, costMax:1600000, qualityMax:36},
+    {score:5, label:'Catastrophic', safety:'Fatality / multiple LTI',  productionMax:Infinity, costMax:Infinity, qualityMax:Infinity}
+  ],
+  likelihood: [
+    {score:1, label:'Very Unlikely',  timeframe:'> 40W (> 2 cycles)',    sdRelation:'Beyond next 2 shutdowns',     action:'Backlog — monitor only'},
+    {score:2, label:'Unlikely',       timeframe:'20–40W (1–2 cycles)',   sdRelation:'Within next 2 cycles',        action:'Forward planning scope'},
+    {score:3, label:'Possible',       timeframe:'10–20W',                sdRelation:'Spans current to next SD',    action:'Plan for next shutdown'},
+    {score:4, label:'Likely',         timeframe:'1–10W',                 sdRelation:'Within current SD window',    action:'Include current shutdown scope'},
+    {score:5, label:'Almost Certain', timeframe:'< 1W',                  sdRelation:'Pre-shutdown emergency',      action:'Isolate / interim control now'}
+  ],
+  vulnerability: [
+    {code:'VM', name:'Condition Monitoring',   desc:'CM coverage, trend status + defect severity',        weight:10,
+     options:['CM active, all trends stable, no anomalies or defects','Minor trend change, within alert threshold','CM coverage gaps or defect confirmed, repair planned','Alarm-level readings, severe defect progressing','Imminent failure signal or no monitoring exists']},
+    {code:'VP', name:'Monitoring Confidence',  desc:'Routines to monitor accelerated degradation',        weight:10,
+     options:['Quantitative CM in place','Scheduled inspection with acceptance criteria','General walk-around / operator round','Inspection interval too long','No inspection or monitoring']},
+    {code:'VR', name:'Redundancy / Standby',   desc:'Backup or parallel production capacity',             weight:10,
+     options:['Tested standby available, auto-changeover confirmed','Standby available, manual changeover required','Partial backup capacity, not recently tested','Standby exists but known non-functional','No redundancy — single point of failure']},
+    {code:'VD', name:'Structural Integrity',   desc:'Physical condition — corrosion, cracking, wall loss',weight:10,
+     options:['Sound — no structural defects, fit for service','Serviceable — minor surface wear, no measurable loss','Deteriorating — localised corrosion/cracking, within FFS limits','Compromised — significant wall loss/cracking, FFS assessment needed','Critical — through-wall defects, imminent structural failure']},
+    {code:'VU', name:'Operational Reliability',desc:'UED frequency + operational safeguard health',       weight:10,
+     options:['Fully reliable — zero unplanned events, all controls active','Stable with minor issues — 1 trip, root cause identified','Recurring issues — 2–3 trips or partial controls bypassed','Frequently unreliable — 4–6 trips or critical controls defeated','Chronically unreliable — chronic trips or no safeguards']},
+    {code:'VA', name:'Execution Accessibility',desc:'Physical access + shutdown/isolation requirement',   weight:10,
+     options:['Online — accessible while running, no isolation needed','Minor isolation — local isolation only, standard access','Partial shutdown — circuit shutdown or restricted access','Full shutdown required — multi-energy isolation, specialist rigging','Confined space + full SD + specialist access']},
+    {code:'VO', name:'Open Defect Age',        desc:'Shutdown cycles since defect was first raised',      weight:10,
+     options:['Current cycle — first opportunity','1 cycle deferred (20W) — review priority','2 cycles deferred (40W) — escalation trigger','3 cycles deferred (60W) — ageing risk increasing','4+ cycles deferred (80W+) — chronic backlog']},
+    {code:'VT', name:'Temporary Repair Viable',desc:'Availability of a proven temporary repair',          weight:10,
+     options:['Proven temp repair — restores full function','Temp repair available — restores with limitations','Partial temp fix — reduced capacity or time-limited','Unproven temp fix — uncertain outcome','No temporary repair possible — permanent fix only']},
+    {code:'VX', name:'Repair Complexity',      desc:'Labour, trades, specialist resources required',       weight:10,
+     options:['Simple repair — single trade, standard tools','Standard repair — 1–2 trades, no specialist equipment','Moderate complexity — 3+ trades or shared resources','High complexity — external specialist, complex isolation, heavy lift','Critical complexity — multiple specialists, crane, extended outage']},
+    {code:'VS', name:'Spare Parts Availability',desc:'Parts on hand vs procurement lead time',            weight:10,
+     options:['Parts on hand — all in site stores, ready to issue','Short lead — within 1 week, local supplier','Moderate lead — 1–4 week procurement required','Long lead — 4–12 week lead time, specialist procurement','Critical / unavailable — >12 week, obsolete or custom fabrication']}
+  ],
+  bands: [
+    {name:'EXTREME',     min:80, window:'W1–W2: Emergency / current shutdown'},
+    {name:'HIGH',        min:64, window:'W3–W8: Current 20W shutdown scope'},
+    {name:'MODERATE',    min:36, window:'W9–W20: Next shutdown cycle'},
+    {name:'LOW',         min:8,  window:'W21–W80: Within 4 cycles (80W)'},
+    {name:'INSIGNIFICANT',min:1, window:'Opportunistic — available capacity only'}
+  ]
+};
+
+// Live config — deep copied so resets restore defaults cleanly
+let CONFIG = deepCopy(DEFAULT_CONFIG);
+
+function deepCopy(obj) { return JSON.parse(JSON.stringify(obj, (k,v) => v === Infinity ? 'Infinity' : v), (k,v) => v === 'Infinity' ? Infinity : v); }
+
+// =============================================
+// STATE
+// =============================================
+// SHUTDOWN DATABASE (in-memory)
+// =============================================
+let SHUTDOWNS = [];       // all shutdown records
+let activeShutdown = null; // currently open shutdown
+
+// =============================================
+// LOCAL STORAGE PERSISTENCE
+// =============================================
+const LS_KEY = 'rbp_work_order_lists';
+
+function persistShutdowns() {
+  try {
+    const json = JSON.stringify(SHUTDOWNS, (k, v) => v === Infinity ? '__INF__' : v);
+    localStorage.setItem(LS_KEY, json);
+  } catch(e) { /* storage full or unavailable — silent fail */ }
+}
+
+function loadShutdowns() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    SHUTDOWNS = JSON.parse(raw, (k, v) => v === '__INF__' ? Infinity : v);
+  } catch(e) {
+    SHUTDOWNS = []; // corrupt data — start fresh
+  }
+}
+
+// =============================================
+let bulkData = [];
+let filteredBulk = [];
+let currentCalcRow = null;
+
+// =============================================
+// INIT
+// =============================================
+document.addEventListener('DOMContentLoaded', () => {
+  loadShutdowns();     // restore work order lists from localStorage
+  buildAllFromConfig();
+  buildEquipSelect();
+  buildDBTable();
+  calcConsequence();
+  calcRBP();
+  renderShutdownList();
+});
+
+function buildAllFromConfig() {
+  buildConsequenceSelects();
+  buildLikelihoodSelect();
+  buildVScoreRows();
+  buildRefTables();
+}
+
+// =============================================
+// BAND HELPERS (use CONFIG)
+// =============================================
+function getBand(score) {
+  for (const b of CONFIG.bands) if (score >= b.min) return b.name;
+  return CONFIG.bands[CONFIG.bands.length - 1].name;
+}
+function getBandWindow(score) {
+  for (const b of CONFIG.bands) if (score >= b.min) return b.window;
+  return CONFIG.bands[CONFIG.bands.length - 1].window;
+}
+
+// =============================================
+// CONSEQUENCE SELECTS (dynamic from CONFIG)
+// =============================================
+function buildConsequenceSelects() {
+  const levels = CONFIG.consequence;
+
+  // CS — Safety
+  fillSelect('csScore', levels.map((l,i) => ({
+    value: l.score,
+    text: `${l.score} — ${l.safety}`
+  })));
+
+  // CP — Production (build range labels from thresholds)
+  fillSelect('cpScore', levels.map((l, i) => {
+    const prev = i === 0 ? 0 : levels[i-1].productionMax;
+    const label = l.productionMax === Infinity
+      ? `> ${fmtNum(levels[i-1].productionMax)} t`
+      : i === 0 ? `< ${fmtNum(l.productionMax)} t`
+      : `${fmtNum(prev)}–${fmtNum(l.productionMax)} t`;
+    return { value: l.score, text: `${l.score} — ${label}` };
+  }));
+
+  // CC — Maint. Cost
+  fillSelect('ccScore', levels.map((l, i) => {
+    const prev = i === 0 ? 0 : levels[i-1].costMax;
+    const label = l.costMax === Infinity
+      ? `> ${fmtMoney(levels[i-1].costMax)}`
+      : i === 0 ? `< ${fmtMoney(l.costMax)}`
+      : `${fmtMoney(prev)}–${fmtMoney(l.costMax)}`;
+    return { value: l.score, text: `${l.score} — ${label}` };
+  }));
+
+  // CQ — Product Quality
+  fillSelect('cqScore', levels.map((l, i) => {
+    const prev = i === 0 ? 0 : levels[i-1].qualityMax;
+    const label = l.qualityMax === Infinity
+      ? `> ${levels[i-1].qualityMax}h sample stn downtime`
+      : i === 0 ? `< ${l.qualityMax}h sample stn downtime`
+      : `${prev}–${l.qualityMax}h sample stn downtime`;
+    return { value: l.score, text: `${l.score} — ${label}` };
+  }));
+}
+
+function buildLikelihoodSelect() {
+  fillSelect('lScore', CONFIG.likelihood.map(l => ({
+    value: l.score,
+    text: `${l.score} — ${l.label} (${l.timeframe})`
+  })));
+}
+
+function fillSelect(id, options) {
+  const sel = document.getElementById(id);
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = '';
+  options.forEach(o => {
+    const opt = document.createElement('option');
+    opt.value = o.value;
+    opt.textContent = o.text;
+    sel.appendChild(opt);
+  });
+  // Restore previous selection if still valid
+  if ([...sel.options].some(o => o.value == prev)) sel.value = prev;
+}
+
+function fmtNum(n) { return n === Infinity ? '∞' : Number(n).toLocaleString(); }
+function fmtMoney(n) {
+  if (n === Infinity) return '∞';
+  if (n >= 1000000) return '$' + (n/1000000).toFixed(1).replace(/\.0$/,'') + 'M';
+  if (n >= 1000) return '$' + (n/1000).toFixed(0) + 'k';
+  return '$' + n;
+}
+
+// =============================================
+// V SCORE ROWS (dynamic from CONFIG)
+// =============================================
+function buildVScoreRows() {
+  const container = document.getElementById('vScoreRows');
+  if (!container) return;
+  container.innerHTML = '';
+  CONFIG.vulnerability.forEach(cat => {
+    const row = document.createElement('div');
+    row.className = 'score-row';
+    row.innerHTML = `
+      <div class="score-label" title="${cat.desc}">${cat.code} — ${cat.name}</div>
+      <select id="v_${cat.code}" onchange="calcVulnerability()">
+        ${cat.options.map((opt, j) => `<option value="${j+1}">${j+1} — ${opt}</option>`).join('')}
+      </select>
+      <div class="score-num score-1" id="vNum_${cat.code}">1</div>
+    `;
+    container.appendChild(row);
+  });
+}
+
+// =============================================
+// REFERENCE TABLES (dynamic from CONFIG)
+// =============================================
+function buildRefTables() {
+  // Consequence
+  const cBody = document.getElementById('refCBody');
+  if (cBody) {
+    cBody.innerHTML = '';
+    CONFIG.consequence.forEach((l, i) => {
+      const prev = i === 0 ? 0 : CONFIG.consequence[i-1].productionMax;
+      const prodLabel = l.productionMax === Infinity
+        ? `> ${fmtNum(CONFIG.consequence[i-1].productionMax)} t`
+        : i === 0 ? `< ${fmtNum(l.productionMax)} t`
+        : `${fmtNum(prev)}–${fmtNum(l.productionMax)} t`;
+      const costPrev = i === 0 ? 0 : CONFIG.consequence[i-1].costMax;
+      const costLabel = l.costMax === Infinity
+        ? `> ${fmtMoney(CONFIG.consequence[i-1].costMax)}`
+        : i === 0 ? `< ${fmtMoney(l.costMax)}`
+        : `${fmtMoney(costPrev)}–${fmtMoney(l.costMax)}`;
+      const qualPrev = i === 0 ? 0 : CONFIG.consequence[i-1].qualityMax;
+      const qualLabel = l.qualityMax === Infinity
+        ? `> ${qualPrev}h`
+        : i === 0 ? `< ${l.qualityMax}h`
+        : `${qualPrev}–${l.qualityMax}h`;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><strong>${l.score}</strong></td><td>${l.label}</td><td>${prodLabel}</td><td>${l.safety}</td><td>${costLabel}</td><td>${qualLabel}</td>`;
+      cBody.appendChild(tr);
+    });
+  }
+
+  // Likelihood
+  const lBody = document.getElementById('refLBody');
+  if (lBody) {
+    lBody.innerHTML = '';
+    CONFIG.likelihood.forEach(l => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><strong>${l.score}</strong></td><td>${l.label}</td><td>${l.timeframe}</td><td>${l.sdRelation}</td><td>${l.action}</td>`;
+      lBody.appendChild(tr);
+    });
+  }
+
+  // Bands
+  const bBody = document.getElementById('refBandBody');
+  if (bBody) {
+    bBody.innerHTML = '';
+    CONFIG.bands.forEach(b => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><span class="band band-${b.name}">${b.name}</span></td><td>${b.min}</td><td>${b.window}</td>`;
+      bBody.appendChild(tr);
+    });
+  }
+
+  // Vulnerability
+  const vBody = document.getElementById('refVBody');
+  if (vBody) {
+    vBody.innerHTML = '';
+    CONFIG.vulnerability.forEach(cat => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${cat.code}</strong></td>
+        <td>${cat.name}<br><span class="text-muted text-sm">${cat.desc}</span></td>
+        <td>${cat.weight}%</td>
+        ${cat.options.map(o => `<td style="font-size:11px; max-width:120px">${o}</td>`).join('')}
+      `;
+      vBody.appendChild(tr);
+    });
+  }
+}
+
+// =============================================
+// EQUIPMENT SELECT
+// =============================================
+function buildEquipSelect() {
+  const sel = document.getElementById('equipSelect');
+  const seen = new Set();
+  EQUIP_DB.forEach(e => {
+    if (!seen.has(e.id)) {
+      seen.add(e.id);
+      const o = document.createElement('option');
+      o.value = e.id;
+      o.textContent = `${e.id} — ${e.desc}`;
+      sel.appendChild(o);
+    }
+  });
+}
+
+function buildDBTable() {
+  const tbody = document.getElementById('dbBody');
+  tbody.innerHTML = '';
+  EQUIP_DB.forEach(e => {
+    const tr = document.createElement('tr');
+    const sevColor = e.sev === 'High' ? '#c0392b' : e.sev === 'Medium' ? '#e67e22' : '#27ae60';
+    tr.innerHTML = `
+      <td class="td-equip">${e.id}</td><td>${e.desc}</td>
+      <td class="text-muted text-sm">${e.loc}</td>
+      <td><strong>${e.crit}</strong></td>
+      <td class="text-sm">${e.cap.toLocaleString()} t/h</td>
+      <td>${e.fm||'—'}</td><td class="td-effect">${e.fe||'—'}</td>
+      <td><span style="color:${sevColor}; font-weight:700; font-size:12px">${e.sev||'—'}</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  updateEquipRecordCount();
+}
+
+// =============================================
+// CONFIG PASSWORD GATE
+// =============================================
+// =============================================
+// VIEW SWITCHING
+// =============================================
+function showView(view) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+  const idx = ['shutdowns','calculator','reference','equipdb','config'].indexOf(view);
+  if (idx >= 0) document.querySelectorAll('.tab')[idx].classList.add('active');
+  if (view === 'shutdowns') renderShutdownList();
+  if (view === 'config') buildConfigPage();
+}
+
+function backToBulk() {
+  showView('bulk');
+  if (bulkData.length > 0) renderBulk();
+}
+
+function openStandaloneCalc() {
+  currentCalcRow = null;
+  resetCalc();
+  document.getElementById('calcTitle').textContent = 'RBP Calculator — Individual Notification';
+  document.getElementById('backBtn').style.display = 'none';
+  document.getElementById('saveBtn').style.display = 'none';
+  showView('calculator');
+}
+
+// =============================================
+// SHUTDOWN MANAGEMENT
+// =============================================
+function startNewShutdown() {
+  // Reset bulk state
+  bulkData = []; filteredBulk = []; activeShutdown = null;
+  document.getElementById('sdBulkBanner').style.display = 'none';
+  document.getElementById('upload-section').style.display = 'none';
+  document.getElementById('bulk-results').style.display = 'none';
+  document.getElementById('createSdSection').style.display = 'block';
+  // Clear form
+  ['sdWorkCentre','sdPlant','sdSite','sdDate','sdDesc'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  document.getElementById('sdStatus').value = 'Draft';
+  showView('bulk');
+  setTimeout(() => document.getElementById('sdWorkCentre').focus(), 100);
+}
+
+function createShutdown() {
+  const workCentre = (document.getElementById('sdWorkCentre').value || '').trim();
+  if (!workCentre) { showNotif('Main Work Centre is required'); document.getElementById('sdWorkCentre').focus(); return; }
+  const sd = {
+    id:          'WC-' + Date.now(),
+    name:        workCentre,
+    workCentre,
+    plant:       (document.getElementById('sdPlant').value || '').trim(),
+    site:        (document.getElementById('sdSite').value  || '').trim(),
+    plannedDate:  document.getElementById('sdDate').value  || '',
+    description: (document.getElementById('sdDesc').value  || '').trim(),
+    status:       document.getElementById('sdStatus').value || 'Draft',
+    createdAt:    new Date().toISOString(),
+    notifications: []
+  };
+  SHUTDOWNS.unshift(sd);
+  persistShutdowns();
+  activateShutdown(sd);
+  document.getElementById('createSdSection').style.display = 'none';
+  document.getElementById('upload-section').style.display = 'block';
+  showNotif(`"${sd.workCentre}" created — upload CSV to add notifications`);
+}
+
+function activateShutdown(sd) {
+  activeShutdown = sd;
+  bulkData = sd.notifications;
+  filteredBulk = [...bulkData];
+  // Show banner
+  const banner = document.getElementById('sdBulkBanner');
+  banner.style.display = 'flex';
+  document.getElementById('sdBannerName').textContent = sd.name;
+  const parts = [];
+  if (sd.workCentre) parts.push('🔧 ' + sd.workCentre);
+  if (sd.plant)      parts.push('🏭 ' + sd.plant);
+  if (sd.site)       parts.push('📍 ' + sd.site);
+  if (sd.plannedDate) parts.push('📅 ' + sd.plannedDate);
+  parts.push(`<span class="sd-status sd-status-${sd.status}">${sd.status}</span>`);
+  document.getElementById('sdBannerMeta').innerHTML = parts.join('<span style="color:#3a4060">  |  </span>');
+}
+
+function openShutdown(id) {
+  const sd = SHUTDOWNS.find(s => s.id === id);
+  if (!sd) return;
+  activateShutdown(sd);
+  document.getElementById('createSdSection').style.display = 'none';
+  if (sd.notifications.length > 0) {
+    renderBulk();
+  } else {
+    document.getElementById('upload-section').style.display = 'block';
+    document.getElementById('bulk-results').style.display = 'none';
+  }
+  showView('bulk');
+}
+
+function saveShutdownProgress() {
+  if (!activeShutdown) return;
+  activeShutdown.notifications = bulkData;
+  persistShutdowns();
+  renderShutdownList();
+  showNotif(`Progress saved — ${activeShutdown.name} (${bulkData.length} notifications)`);
+}
+
+function deleteShutdown(id) {
+  const sd = SHUTDOWNS.find(s => s.id === id);
+  if (!sd) return;
+  if (!confirm(`Delete Work Centre "${sd.workCentre || sd.name}"?\n\nThis will permanently remove ${sd.notifications.length} notification(s). This cannot be undone.`)) return;
+  SHUTDOWNS = SHUTDOWNS.filter(s => s.id !== id);
+  if (activeShutdown && activeShutdown.id === id) {
+    activeShutdown = null; bulkData = []; filteredBulk = [];
+  }
+  persistShutdowns();
+  renderShutdownList();
+  showNotif(`Deleted — ${sd.name}`);
+}
+
+function renderShutdownList() {
+  const list = document.getElementById('sdList');
+  const stats = document.getElementById('sdStats');
+  if (!SHUTDOWNS.length) {
+    list.innerHTML = `
+      <div class="sd-empty">
+        <div class="icon">🗂️</div>
+        <h3>No records yet</h3>
+        <p>Create your first Work Order List to begin scoring notifications.</p>
+        <button class="btn btn-primary" style="margin-top:16px" onclick="startNewShutdown()">＋ New Work Order List</button>
+      </div>`;
+    stats.style.display = 'none';
+    return;
+  }
+  // Header stats
+  const totSDs   = SHUTDOWNS.length;
+  const active   = SHUTDOWNS.filter(s => s.status === 'Active').length;
+  const complete = SHUTDOWNS.filter(s => s.status === 'Complete').length;
+  const totNotifs = SHUTDOWNS.reduce((a, s) => a + s.notifications.length, 0);
+  const totScored = SHUTDOWNS.reduce((a, s) => a + s.notifications.filter(n => n.rbpScore).length, 0);
+  stats.style.display = 'flex';
+  stats.innerHTML = `
+    <div class="summary-item"><div class="val">${totSDs}</div><div class="lbl">Work Centres</div></div>
+    <div class="summary-item"><div class="val" style="color:#1565c0">${active}</div><div class="lbl">Active</div></div>
+    <div class="summary-item"><div class="val" style="color:#2e7d32">${complete}</div><div class="lbl">Complete</div></div>
+    <div class="summary-item"><div class="val">${totNotifs}</div><div class="lbl">Total Notifs</div></div>
+    <div class="summary-item"><div class="val">${totScored}</div><div class="lbl">RBP Scored</div></div>`;
+
+  list.innerHTML = SHUTDOWNS.map(sd => {
+    const total   = sd.notifications.length;
+    const scored  = sd.notifications.filter(n => n.rbpScore).length;
+    const extreme = sd.notifications.filter(n => n.band === 'EXTREME').length;
+    const high    = sd.notifications.filter(n => n.band === 'HIGH').length;
+    const pct     = total > 0 ? Math.round(scored / total * 100) : 0;
+    const pctColor = pct === 100 ? '#2e7d32' : pct > 50 ? '#e67e22' : '#b7950b';
+    const meta = [
+      sd.workCentre ? `🔧 ${sd.workCentre}` : '',
+      sd.plant      ? `🏭 ${sd.plant}` : '',
+      sd.site       ? `📍 ${sd.site}` : '',
+      sd.plannedDate ? `📅 ${sd.plannedDate}` : '',
+      `Created ${new Date(sd.createdAt).toLocaleDateString()}`,
+      sd.description ? `<em style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom">${sd.description}</em>` : ''
+    ].filter(Boolean).join(' &nbsp;·&nbsp; ');
+    return `
+    <div class="sd-card" onclick="openShutdown('${sd.id}')">
+      <div class="sd-card-main">
+        <div class="sd-card-name">${sd.name}</div>
+        <div class="sd-card-meta">${meta || '<em>No details</em>'}</div>
+      </div>
+      <div class="sd-card-stats">
+        <div class="sd-stat"><div class="n">${total}</div><div class="l">Notifs</div></div>
+        <div class="sd-stat"><div class="n" style="color:var(--extreme)">${extreme}</div><div class="l">Extreme</div></div>
+        <div class="sd-stat"><div class="n" style="color:var(--high)">${high}</div><div class="l">High</div></div>
+        <div class="sd-stat"><div class="n" style="color:${pctColor}">${pct}%</div><div class="l">Scored</div></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex-shrink:0">
+        <span class="sd-status sd-status-${sd.status}">${sd.status}</span>
+        <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();deleteShutdown('${sd.id}')" style="color:var(--extreme);font-size:11px">✕ Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// =============================================
+// FILE HANDLING
+// =============================================
+function handleDrag(e) { e.preventDefault(); document.getElementById('uploadZone').classList.add('drag-over'); }
+function handleDragLeave(e) { document.getElementById('uploadZone').classList.remove('drag-over'); }
+function handleDrop(e) { e.preventDefault(); document.getElementById('uploadZone').classList.remove('drag-over'); const f = e.dataTransfer.files[0]; if (f) processFile(f); }
+function handleFileInput(e) { const f = e.target.files[0]; if (f) processFile(f); }
+
+function processFile(file) {
+  if (!activeShutdown) { showNotif('Create a shutdown first before uploading CSV'); return; }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const rows = parseCSV(e.target.result);
+      if (rows.length < 2) { showNotif('CSV appears empty or invalid'); return; }
+      bulkData = processCSVRows(rows);
+      activeShutdown.notifications = bulkData;
+      persistShutdowns();
+      renderBulk();
+      renderShutdownList();
+    } catch(err) { showNotif('Error parsing CSV: ' + err.message); }
+  };
+  reader.readAsText(file);
+}
+
+function handleSyncFileInput(e) {
+  const f = e.target.files[0];
+  if (f) syncFile(f);
+  e.target.value = ''; // reset so same file can be re-selected
+}
+
+function syncFile(file) {
+  if (!activeShutdown) { showNotif('No active Work Order List — open a list first'); return; }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const rows = parseCSV(e.target.result);
+      if (rows.length < 2) { showNotif('CSV appears empty or invalid'); return; }
+
+      // Parse incoming CSV into raw notification rows
+      const incoming = processCSVRows(rows);
+
+      // Build a lookup of existing notifications by notif number
+      const existingMap = {};
+      bulkData.forEach(r => { existingMap[r.notif] = r; });
+
+      // Build a set of incoming notif numbers
+      const incomingSet = new Set(incoming.map(r => r.notif));
+
+      let added = 0, retained = 0, removed = 0;
+      const synced = [];
+
+      incoming.forEach(newRow => {
+        if (existingMap[newRow.notif]) {
+          // Notification exists — retain with all existing scores intact
+          synced.push(existingMap[newRow.notif]);
+          retained++;
+        } else {
+          // New notification — add with AI-matched data
+          synced.push(newRow);
+          added++;
+        }
+      });
+
+      // Count removals — any existing rows NOT in the new CSV
+      bulkData.forEach(r => {
+        if (!incomingSet.has(r.notif)) removed++;
+      });
+
+      bulkData = synced;
+      filteredBulk = [...bulkData];
+      activeShutdown.notifications = bulkData;
+      persistShutdowns();
+      renderBulk();
+      renderShutdownList();
+
+      showNotif(`Sync complete — ${retained} retained · ${added} added · ${removed} removed`);
+    } catch(err) { showNotif('Error parsing CSV: ' + err.message); }
+  };
+  reader.readAsText(file);
+}
+
+
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  return lines.map(line => {
+    const result = []; let current = ''; let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') { inQuotes = !inQuotes; }
+      else if (ch === ',' && !inQuotes) { result.push(current.trim()); current = ''; }
+      else { current += ch; }
+    }
+    result.push(current.trim());
+    return result;
+  });
+}
+
+function processCSVRows(rows) {
+  const headers = rows[0].map(h => h.replace(/"/g,'').trim().toLowerCase().replace(/\s+/g,'_').replace(/[^a-z0-9_]/g,''));
+  const col = (h, aliases) => { for (const a of [h, ...aliases]) { const idx = headers.findIndex(x => x === a || x.includes(a)); if (idx >= 0) return idx; } return -1; };
+  const iNotif = col('notification',['notif','wo_number','work_order','notification_no','notifno']);
+  const iEquip = col('equipment_id',['equip_id','equipid','equipment','tag','tag_no']);
+  const iDesc  = col('equipment_description',['description','equip_desc','equipdesc','short_text']);
+  const iLoc   = col('location',['area','plant_section','functional_loc']);
+  const iText  = col('long_text',['longtext','defect_text','defect','notes','notification_text']);
+  const iDate  = col('creation_date',['date','created','raised_date','date_raised']);
+  const iDur   = col('duration_hours',['duration','hours','wo_dur','dur_hours','planned_hours']);
+  const data = [];
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (row.every(c => !c)) continue;
+    const get = (i) => i >= 0 && i < row.length ? (row[i]||'').replace(/^"|"$/g,'').trim() : '';
+    const notif = get(iNotif) || `ROW-${r}`;
+    const equipId = get(iEquip); const desc = get(iDesc);
+    const longText = get(iText); const duration = parseFloat(get(iDur)) || 0;
+    const {matchedFM, matchedFE, matchType, capacity, criticality, resolvedDesc, resolvedLoc} = matchEquipment(equipId, desc, longText);
+    const cScore = autoConsequenceScore(duration, capacity);
+    data.push({notif, equipId, desc: resolvedDesc||desc, loc: resolvedLoc||get(iLoc),
+      longText, creationDate: get(iDate), duration, capacity,
+      matchedFM, matchedFE, matchType, criticality, cScore,
+      lScore:null, vScore:null, vScores:null, rbpScore:null, band:'PENDING', _saved:false});
+  }
+  return data;
+}
+
+function matchEquipment(equipId, desc, longText) {
+  if (!equipId && !desc) return {matchType:'none', matchedFM:'', matchedFE:'', capacity:5000, criticality:'', resolvedDesc:'', resolvedLoc:''};
+  let candidates = EQUIP_DB.filter(e => e.id.toLowerCase() === (equipId||'').toLowerCase());
+  if (!candidates.length && desc) {
+    const d = desc.toLowerCase();
+    candidates = EQUIP_DB.filter(e => e.desc.toLowerCase().split(' ').some(w => w.length > 4 && d.includes(w)));
+  }
+  if (!candidates.length) return {matchType:'none', matchedFM:'No match in equipment database', matchedFE:'', capacity:5000, criticality:'', resolvedDesc:'', resolvedLoc:''};
+  const base = candidates[0];
+  const lt = (longText||'').toLowerCase();
+  if (!lt) return {matchType:'auto', matchedFM:base.fm||'', matchedFE:base.fe||'', capacity:base.cap, criticality:base.crit, resolvedDesc:base.desc, resolvedLoc:base.loc};
+  let best = null, bestScore = -1;
+  candidates.forEach(c => {
+    if (!c.fm) return;
+    const words = c.fm.toLowerCase().split(/\W+/).filter(w => w.length > 3);
+    const score = words.filter(w => lt.includes(w)).length;
+    if (score > bestScore) { bestScore = score; best = c; }
+  });
+  const matched = best || base;
+  return {matchType: bestScore > 0 ? 'auto' : 'partial', matchedFM: matched.fm||'', matchedFE: matched.fe||'', capacity: matched.cap, criticality: matched.crit, resolvedDesc: matched.desc, resolvedLoc: matched.loc};
+}
+
+function autoConsequenceScore(duration, capacity) {
+  if (isNaN(duration) || isNaN(capacity) || duration <= 0 || capacity <= 0) return CONFIG.consequence[0].score;
+  const prodLoss = duration * capacity;
+  for (let i = 0; i < CONFIG.consequence.length; i++) {
+    if (prodLoss <= CONFIG.consequence[i].productionMax) return CONFIG.consequence[i].score;
+  }
+  return CONFIG.consequence[CONFIG.consequence.length - 1].score;
+}
+
+// =============================================
+// BULK RENDER
+// =============================================
+function renderBulk() {
+  document.getElementById('createSdSection').style.display = 'none';
+  document.getElementById('upload-section').style.display = 'none';
+  document.getElementById('bulk-results').style.display = 'block';
+  filteredBulk = [...bulkData];
+  renderBulkTable(); renderSummary();
+}
+
+function renderSummary() {
+  const counts = {};
+  bulkData.forEach(r => { counts[r.band] = (counts[r.band]||0) + 1; });
+  const matched = bulkData.filter(r => r.matchType !== 'none').length;
+  document.getElementById('summaryBar').innerHTML = `
+    <div class="summary-item"><div class="val">${bulkData.length}</div><div class="lbl">Total</div></div>
+    <div class="summary-item"><div class="val" style="color:var(--extreme)">${counts['EXTREME']||0}</div><div class="lbl">EXTREME</div></div>
+    <div class="summary-item"><div class="val" style="color:var(--high)">${counts['HIGH']||0}</div><div class="lbl">HIGH</div></div>
+    <div class="summary-item"><div class="val" style="color:#b7950b">${counts['MODERATE']||0}</div><div class="lbl">MODERATE</div></div>
+    <div class="summary-item"><div class="val" style="color:var(--low)">${counts['LOW']||0}</div><div class="lbl">LOW</div></div>
+    <div class="summary-item"><div class="val" style="color:#5c6bc0">${counts['PENDING']||0}</div><div class="lbl">Pending L+V</div></div>
+    <div class="summary-item"><div class="val">${matched}/${bulkData.length}</div><div class="lbl">FM Matched</div></div>`;
+  document.getElementById('resultCount').textContent = bulkData.length;
+}
+
+function renderBulkTable() {
+  const tbody = document.getElementById('bulkBody');
+  tbody.innerHTML = '';
+  if (!filteredBulk.length) { tbody.innerHTML = '<tr><td colspan="13" style="text-align:center; padding:40px; color:var(--muted)">No results match filters</td></tr>'; return; }
+  filteredBulk.forEach(row => {
+    const realIdx = bulkData.indexOf(row);
+    const tr = document.createElement('tr');
+    const cBand = row.band !== 'PENDING' ? `<span class="band band-${row.band}">${row.band}</span>` : `<span class="band band-PENDING">PENDING</span>`;
+    const cS = row.cScore ? `<span class="score-num score-${row.cScore}" style="font-size:16px">${row.cScore}</span>` : '—';
+    const lS = row.lScore ? `<span class="score-num score-${row.lScore}" style="font-size:16px">${row.lScore}</span>` : '<span class="score-pending">—</span>';
+    const vS = row.vScore ? `<span class="score-num score-${Math.round(row.vScore)}" style="font-size:16px">${row.vScore}</span>` : '<span class="score-pending">—</span>';
+    const rbp = row.rbpScore ? `<strong style="font-size:16px">${row.rbpScore}</strong>` : '<span class="score-pending">—</span>';
+    const matchBadge = `<span class="match-badge match-${row.matchType||'none'}">${row.matchType==='auto'?'✓ Auto':row.matchType==='partial'?'~ Partial':'✗ None'}</span>`;
+    const dot = row._saved ? '<span class="status-dot dot-green"></span>' : '';
+    // Recommended Window — only shown once fully scored
+    let recWindow = '<span class="text-muted" style="font-size:11px">Pending score</span>';
+    if (row.rbpScore && row.band && row.band !== 'PENDING') {
+      const win = getBandWindow(row.rbpScore);
+      const bandColors = {EXTREME:'#c0392b',HIGH:'#e67e22',MODERATE:'#b7950b',LOW:'#1e8449',INSIGNIFICANT:'#7f8c8d'};
+      const col = bandColors[row.band] || '#555';
+      recWindow = `<span style="font-size:11px; font-weight:700; color:${col};">${win}</span>`;
+    }
+    tr.innerHTML = `
+      <td class="td-notif">${dot}${row.notif}</td>
+      <td class="td-equip">${row.equipId||'—'}</td>
+      <td style="max-width:150px; font-size:12px">${row.desc||'—'}</td>
+      <td class="td-fm">${row.matchedFM||'<em class="text-muted">No match</em>'}</td>
+      <td class="td-effect">${row.matchedFE||'—'}</td>
+      <td>${matchBadge}</td>
+      <td style="text-align:center">${cS}</td>
+      <td style="text-align:center">${lS}</td>
+      <td style="text-align:center">${vS}</td>
+      <td style="text-align:center">${rbp}</td>
+      <td>${cBand}</td>
+      <td style="min-width:160px">${recWindow}</td>
+      <td><button class="btn-open" onclick="openCalculator(${realIdx})">Open →</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function filterBulk() {
+  const search = document.getElementById('bulkSearch').value.toLowerCase();
+  const bandF  = document.getElementById('bandFilter').value;
+  const matchF = document.getElementById('matchFilter').value;
+  filteredBulk = bulkData.filter(r => {
+    const text = `${r.notif} ${r.equipId} ${r.desc} ${r.matchedFM} ${r.matchedFE} ${r.longText}`.toLowerCase();
+    if (search && !text.includes(search)) return false;
+    if (bandF && r.band !== bandF) return false;
+    if (matchF && r.matchType !== matchF) return false;
+    return true;
+  });
+  renderBulkTable();
+}
+
+function filterDB() {
+  const q = document.getElementById('dbSearch').value.toLowerCase();
+  document.querySelectorAll('#dbBody tr').forEach(r => { r.style.display = !q || r.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+}
+
+// =============================================
+// EQUIPMENT DB — BULK UPLOAD
+// =============================================
+
+// Required CSV columns (case-insensitive)
+const EQUIP_CSV_COLS = ['equipment_id','description','location','criticality','capacity_t_h','parent_id','failure_mode','failure_effect','severity'];
+
+let _equipParsedRows = []; // staging area before confirm
+
+function toggleEquipUploadPanel() {
+  const panel = document.getElementById('equipUploadPanel');
+  const btn   = document.getElementById('equipUploadBtn');
+  if (panel.style.display === 'none') {
+    panel.style.display = 'block';
+    btn.textContent = '✖ Close Upload';
+    // reset state
+    document.getElementById('equipPreviewArea').style.display = 'none';
+    document.getElementById('equipUploadError').style.display = 'none';
+    document.getElementById('equipFileInput').value = '';
+    _equipParsedRows = [];
+  } else {
+    panel.style.display = 'none';
+    btn.textContent = '📤 Upload CSV';
+  }
+}
+
+function handleEquipFileDrop(e) {
+  const file = e.dataTransfer.files[0];
+  if (file) readEquipFile(file);
+}
+
+function handleEquipFileSelect(e) {
+  const file = e.target.files[0];
+  if (file) readEquipFile(file);
+}
+
+function readEquipFile(file) {
+  if (!file.name.toLowerCase().endsWith('.csv')) {
+    showEquipError('File must be a .csv file.');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = ev => parseEquipCSVUpload(ev.target.result);
+  reader.readAsText(file);
+}
+
+function parseEquipCSVUpload(text) {
+  const errEl = document.getElementById('equipUploadError');
+  errEl.style.display = 'none';
+
+  const rows = parseCSV(text.trim());
+  if (rows.length < 2) { showEquipError('CSV has no data rows.'); return; }
+
+  // Map header names → column indices (case-insensitive, trim spaces)
+  const header = rows[0].map(h => h.trim().toLowerCase().replace(/\s+/g,'_'));
+  const colIdx = {};
+  EQUIP_CSV_COLS.forEach(col => {
+    const idx = header.indexOf(col);
+    colIdx[col] = idx; // -1 if missing
+  });
+
+  const missing = EQUIP_CSV_COLS.filter(c => colIdx[c] === -1);
+  if (missing.length) {
+    showEquipError(`Missing required columns: ${missing.join(', ')}<br>Expected: ${EQUIP_CSV_COLS.join(', ')}`);
+    return;
+  }
+
+  _equipParsedRows = [];
+  const errors = [];
+
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.every(c => !c.trim())) continue; // skip empty rows
+
+    const id   = (r[colIdx['equipment_id']] || '').trim();
+    const desc = (r[colIdx['description']] || '').trim();
+    const loc  = (r[colIdx['location']] || '').trim();
+    const crit = (r[colIdx['criticality']] || '').trim().toUpperCase();
+    const capRaw = (r[colIdx['capacity_t_h']] || '').trim();
+    const parent = (r[colIdx['parent_id']] || '').trim();
+    const fm   = (r[colIdx['failure_mode']] || '').trim();
+    const fe   = (r[colIdx['failure_effect']] || '').trim();
+    const sevRaw = (r[colIdx['severity']] || '').trim();
+
+    if (!id) { errors.push(`Row ${i + 1}: Equipment_ID is required`); continue; }
+
+    const cap = parseFloat(capRaw);
+    if (capRaw && isNaN(cap)) { errors.push(`Row ${i + 1} (${id}): Capacity_t_h must be a number, got "${capRaw}"`); continue; }
+
+    const validCrit = ['A','B','C','D'];
+    const critVal = validCrit.includes(crit) ? crit : (crit || 'C');
+
+    const sevMap = {high:'High', medium:'Medium', low:'Low'};
+    const sev = sevMap[(sevRaw||'').toLowerCase()] || sevRaw || 'Medium';
+
+    _equipParsedRows.push({
+      id, desc, loc, crit: critVal,
+      cap: isNaN(cap) ? 5000 : cap,
+      parent, fm, fe, sev,
+      _rowNum: i + 1
+    });
+  }
+
+  if (errors.length) {
+    showEquipError(`${errors.length} row(s) skipped due to errors:<br>` + errors.slice(0,5).join('<br>') + (errors.length > 5 ? `<br>…and ${errors.length-5} more` : ''));
+    if (!_equipParsedRows.length) return;
+  }
+
+  renderEquipPreview();
+}
+
+function renderEquipPreview() {
+  const previewArea = document.getElementById('equipPreviewArea');
+  const msgEl       = document.getElementById('equipPreviewMsg');
+  const tbody       = document.getElementById('equipPreviewBody');
+  const mode        = document.querySelector('input[name="equipImportMode"]:checked').value;
+
+  const modeLabel = mode === 'replace'
+    ? `<span style="color:#c0392b">⚠️ REPLACE mode — all ${EQUIP_DB.length} existing records will be cleared</span>`
+    : `<span style="color:#27ae60">➕ APPEND mode — ${EQUIP_DB.length} existing records will be kept</span>`;
+
+  msgEl.innerHTML = `${_equipParsedRows.length} record(s) ready to import. ${modeLabel}`;
+
+  tbody.innerHTML = '';
+  _equipParsedRows.forEach(e => {
+    const sevColor = e.sev === 'High' ? '#c0392b' : e.sev === 'Medium' ? '#e67e22' : '#27ae60';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="td-equip">${e.id}</td>
+      <td>${e.desc}</td>
+      <td class="text-muted text-sm">${e.loc}</td>
+      <td><strong>${e.crit}</strong></td>
+      <td class="text-sm">${isNaN(e.cap)?'—':e.cap.toLocaleString()+' t/h'}</td>
+      <td>${e.fm||'—'}</td>
+      <td class="td-effect">${e.fe||'—'}</td>
+      <td><span style="color:${sevColor}; font-weight:700; font-size:12px">${e.sev}</span></td>
+      <td style="font-size:11px; color:#27ae60; font-weight:600;">NEW</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  previewArea.style.display = 'block';
+}
+
+function confirmEquipImport() {
+  const mode       = document.querySelector('input[name="equipImportMode"]:checked').value;
+  const importCount = _equipParsedRows.length;
+
+  if (mode === 'replace') EQUIP_DB.length = 0; // clear in-place (keeps reference)
+
+  _equipParsedRows.forEach(r => {
+    const {_rowNum, ...rec} = r;
+    EQUIP_DB.push(rec);
+  });
+  _equipParsedRows = [];
+
+  buildEquipSelect();
+  buildDBTable();
+  toggleEquipUploadPanel();
+
+  const verb = mode === 'replace' ? 'replaced database with' : 'added';
+  showNotif(`✅ ${importCount} record(s) ${verb}. Database now has ${EQUIP_DB.length} record(s).`);
+}
+
+function cancelEquipImport() {
+  _equipParsedRows = [];
+  document.getElementById('equipPreviewArea').style.display = 'none';
+  document.getElementById('equipFileInput').value = '';
+}
+
+function showEquipError(msg) {
+  const el = document.getElementById('equipUploadError');
+  el.innerHTML = '⚠️ ' + msg;
+  el.style.display = 'block';
+  document.getElementById('equipPreviewArea').style.display = 'none';
+}
+
+function updateEquipRecordCount() {
+  const el = document.getElementById('equipRecordCount');
+  if (el) el.textContent = `${EQUIP_DB.length} record${EQUIP_DB.length !== 1 ? 's' : ''}`;
+}
+
+function downloadEquipTemplate() {
+  const header = 'Equipment_ID,Description,Location,Criticality,Capacity_t_h,Parent_ID,Failure_Mode,Failure_Effect,Severity';
+  const example = 'ST-3101-BC,"Boom Conveyor, Belt System",Stockyard A — Lump Circuit,A,5000,ST-3101,Belt splice failure — adhesion loss,Boom conveyor shutdown; stacker offline until emergency splice completed (8–12h),High';
+  const blob = new Blob([header + '\n' + example], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'EquipmentDB_Template.csv';
+  a.click();
+}
+
+// =============================================
+// OPEN CALCULATOR FROM BULK
+// =============================================
+function openCalculator(idx) {
+  currentCalcRow = idx;
+  const row = bulkData[idx];
+
+  document.getElementById('sapNotif').value  = row.notif || '';
+  document.getElementById('equipDesc').value = row.desc || '';
+  document.getElementById('equipLoc').value  = row.loc || '';
+  document.getElementById('longText').value  = row.longText || '';
+  if (row.creationDate) document.getElementById('dateRaised').value = row.creationDate;
+  if (row.criticality)  document.getElementById('equipCrit').value  = row.criticality;
+
+  const equipSel = document.getElementById('equipSelect');
+  for (let i = 0; i < equipSel.options.length; i++) {
+    if (equipSel.options[i].value === row.equipId) { equipSel.selectedIndex = i; break; }
+  }
+  populateFMDropdown(row.equipId);
+
+  const fmSel = document.getElementById('fmSelect');
+  for (let i = 0; i < fmSel.options.length; i++) {
+    if (fmSel.options[i].value === row.matchedFM) { fmSel.selectedIndex = i; break; }
+  }
+  document.getElementById('fmText').value = row.matchedFM || '';
+  document.getElementById('feText').value = row.matchedFE || '';
+
+  document.getElementById('woDuration').value = row.duration || '';
+  document.getElementById('capacity').value   = row.capacity || '';
+  document.getElementById('prodLoss').value   = (row.duration && row.capacity) ? row.duration * row.capacity : '';
+  // Drive CP from production loss (same path as manual entry)
+  if (row.duration && row.capacity) setCPScoreFromLoss(row.duration * row.capacity);
+  if (row.lScore)    document.getElementById('lScore').value     = row.lScore;
+
+  if (row.vScores) {
+    CONFIG.vulnerability.forEach(cat => {
+      const el = document.getElementById('v_' + cat.code);
+      if (el && row.vScores[cat.code]) el.value = row.vScores[cat.code];
+    });
+  }
+
+  calcConsequence();
+  calcVulnerability();
+  calcRBP();
+
+  document.getElementById('calcTitle').textContent = `RBP Calculator — ${row.notif} | ${row.equipId || 'Unknown'}`;
+  document.getElementById('backBtn').style.display = 'block';
+  document.getElementById('saveBtn').style.display = 'inline-flex';
+  showView('calculator');
+}
+
+function populateFMDropdown(equipId) {
+  const sel = document.getElementById('fmSelect');
+  sel.innerHTML = '<option value="">— Select failure mode —</option>';
+  if (!equipId) return;
+  EQUIP_DB.filter(e => e.id === equipId && e.fm).forEach(e => {
+    const o = document.createElement('option');
+    o.value = e.fm; o.dataset.fe = e.fe; o.textContent = e.fm;
+    sel.appendChild(o);
+  });
+}
+
+// =============================================
+// CALCULATOR LOGIC
+// =============================================
+function onEquipSelect() {
+  const id = document.getElementById('equipSelect').value;
+  if (!id) return;
+  const e = EQUIP_DB.find(x => x.id === id);
+  if (e) {
+    document.getElementById('equipDesc').value = e.desc;
+    document.getElementById('equipLoc').value  = e.loc;
+    document.getElementById('equipCrit').value = e.crit;
+    document.getElementById('capacity').value  = e.cap;
+    calcProductionLoss();
+    populateFMDropdown(id);
+  }
+  updateSAPCode();
+}
+
+function onFMSelect() {
+  const sel = document.getElementById('fmSelect');
+  const opt = sel.options[sel.selectedIndex];
+  if (!opt.value) return;
+  document.getElementById('fmText').value = opt.value;
+  document.getElementById('feText').value = opt.dataset.fe || '';
+  updateSAPCode();
+}
+
+function calcProductionLoss() {
+  const dur = parseFloat(document.getElementById('woDuration').value);
+  const cap = parseFloat(document.getElementById('capacity').value);
+  if (!isNaN(dur) && dur > 0 && !isNaN(cap) && cap > 0) {
+    const loss = dur * cap;
+    document.getElementById('prodLoss').value = loss;
+    setCPScoreFromLoss(loss);
+  }
+  calcConsequence();
+}
+
+// Set the CP (production) select to the correct band for a given production loss value.
+// Uses selectedIndex matching to guarantee the select updates regardless of value type.
+function setCPScoreFromLoss(loss) {
+  const cpSel = document.getElementById('cpScore');
+  if (!cpSel) return;
+  let targetScore = CONFIG.consequence[CONFIG.consequence.length - 1].score;
+  for (let i = 0; i < CONFIG.consequence.length; i++) {
+    if (loss <= CONFIG.consequence[i].productionMax) { targetScore = CONFIG.consequence[i].score; break; }
+  }
+  for (let i = 0; i < cpSel.options.length; i++) {
+    if (parseInt(cpSel.options[i].value) === targetScore) { cpSel.selectedIndex = i; break; }
+  }
+}
+
+function onProdLossChange() {
+  const loss = parseFloat(document.getElementById('prodLoss').value) || 0;
+  setCPScoreFromLoss(loss);
+  calcConsequence();
+}
+
+function calcConsequence() {
+  const cs = parseInt(document.getElementById('csScore').value) || 1;
+  const cp = parseInt(document.getElementById('cpScore').value) || 1;
+  const cc = parseInt(document.getElementById('ccScore').value) || 1;
+  const cq = parseInt(document.getElementById('cqScore').value) || 1;
+  const drivers = {Safety:cs, Production:cp, 'Maint. Cost':cc, Quality:cq};
+  const max = Math.max(cs, cp, cc, cq);
+  const driver = Object.keys(drivers).find(k => drivers[k] === max);
+
+  const setScore = (id, val) => {
+    const el = document.getElementById(id + 'Num');
+    if (!el) return;
+    el.textContent = val;
+    el.className = `score-num score-${val}`;
+  };
+  setScore('cs', cs); setScore('cp', cp); setScore('cc', cc); setScore('cq', cq);
+  document.getElementById('cFinal').textContent = max;
+  document.getElementById('cFinal').className = `score-num score-${max}`;
+  document.getElementById('cDriver').textContent = `Driven by: ${driver}`;
+  calcRBP();
+}
+
+function calcVulnerability() {
+  let weightedSum = 0, totalWeight = 0;
+  const breakdown = [];
+  CONFIG.vulnerability.forEach(cat => {
+    const v = parseInt(document.getElementById('v_' + cat.code)?.value) || 1;
+    const w = (cat.weight || 10) / 100;
+    weightedSum += v * w;
+    totalWeight += w;
+    const numEl = document.getElementById('vNum_' + cat.code);
+    if (numEl) { numEl.textContent = v; numEl.className = `score-num score-${v}`; }
+    breakdown.push({code: cat.code, v});
+  });
+  const vRaw = totalWeight > 0 ? weightedSum / totalWeight : 1;
+  const vRounded = Math.round(vRaw * 10) / 10;
+
+  const vScoreEl = document.getElementById('vFinal');
+  vScoreEl.textContent = vRounded.toFixed(1);
+  vScoreEl.className = `score-num score-${Math.min(5,Math.max(1,Math.round(vRounded)))}`;
+
+  const vLabels = ['Very Low','Low','Moderate','High','Exposed'];
+  document.getElementById('vLabel').textContent = vLabels[Math.min(4, Math.round(vRounded) - 1)];
+  document.getElementById('vBreakdown').innerHTML = breakdown.map(b => `<span class="v-chip">${b.code}: ${b.v}</span>`).join('');
+
+  calcRBP();
+  return vRounded;
+}
+
+function calcRBP() {
+  const c    = parseInt(document.getElementById('cFinal').textContent) || 1;
+  const l    = parseInt(document.getElementById('lScore').value)       || 1;
+  const vRaw = parseFloat(document.getElementById('vFinal').textContent) || 1;
+  const v    = Math.round(vRaw);
+  const score = c * l * v;
+
+  const lNumEl = document.getElementById('lNum');
+  if (lNumEl) { lNumEl.textContent = l; lNumEl.className = `score-num score-${l}`; }
+
+  document.getElementById('rC').textContent = c;
+  document.getElementById('rL').textContent = l;
+  document.getElementById('rV').textContent = vRaw.toFixed(1);
+  document.getElementById('resultScore').textContent = score;
+
+  const band      = getBand(score);
+  const execWindow = getBandWindow(score);
+
+  const bandEl = document.getElementById('resultBand');
+  bandEl.textContent = band;
+  bandEl.className = `result-band band-${band}`;
+  document.getElementById('resultWindow').textContent = execWindow;
+
+  updateSAPCode();
+  return {score, band, c, l, v: vRaw};
+}
+
+function updateSAPCode() {
+  const fm   = document.getElementById('fmText').value || document.getElementById('fmSelect').value || '';
+  const fe   = document.getElementById('feText').value || '';
+  const crit = document.getElementById('equipCrit').value || '';
+  const cs = document.getElementById('csScore').value || '1';
+  const cp = document.getElementById('cpScore').value || '1';
+  const cc = document.getElementById('ccScore').value || '1';
+  const cq = document.getElementById('cqScore').value || '1';
+  const c  = document.getElementById('cFinal').textContent || '1';
+  const l  = document.getElementById('lScore').value || '1';
+  const vRaw = parseFloat(document.getElementById('vFinal').textContent) || 1;
+  const v  = Math.round(vRaw);
+  const score = parseInt(c) * parseInt(l) * v;
+  const band  = getBand(score);
+  const bandCode = {EXTREME:'X',HIGH:'H',MODERATE:'M',LOW:'L',INSIGNIFICANT:'I'}[band] || 'L';
+  const vParts = CONFIG.vulnerability.map(cat => `${cat.code}${document.getElementById('v_'+cat.code)?.value||'1'}`).join(' ');
+  document.getElementById('sapCodeDisplay').textContent =
+    `FM:${fm} | E:${fe} | CR:${crit} | CS${cs} CP${cp} CC${cc} CQ${cq} | ${vParts} | C${c} L${l} V${v} | RBP:${score}${bandCode} | ${band}`;
+}
+
+function copySAPCode() {
+  navigator.clipboard.writeText(document.getElementById('sapCodeDisplay').textContent)
+    .then(() => showNotif('SAP code copied to clipboard'));
+}
+
+function saveToList() {
+  if (currentCalcRow === null) { showNotif('No notification selected — open a notification from a Work Order List to save scores'); return; }
+  const {score, band, c, l, v} = calcRBP();
+  const row = bulkData[currentCalcRow];
+  row.lScore = l; row.vScore = v; row.cScore = c;
+  row.rbpScore = score; row.band = band;
+  row.matchedFM = document.getElementById('fmText').value || document.getElementById('fmSelect').value || row.matchedFM;
+  row.matchedFE = document.getElementById('feText').value || row.matchedFE;
+  row._saved = true;
+  row.vScores = {};
+  CONFIG.vulnerability.forEach(cat => { row.vScores[cat.code] = document.getElementById('v_'+cat.code)?.value || '1'; });
+  persistShutdowns();
+  renderSummary();
+  if (activeShutdown) renderShutdownList();
+  showNotif(`Saved — ${row.notif} | ${band} | Score: ${score}`);
+}
+
+function resetCalc() {
+  currentCalcRow = null;
+  ['sapNotif','equipDesc','equipLoc','fmText','feText','longText','woDuration','capacity','prodLoss','reportedBy'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  document.getElementById('equipSelect').selectedIndex = 0;
+  document.getElementById('equipCrit').value = '';
+  document.getElementById('dateRaised').value = '';
+  document.getElementById('fmSelect').innerHTML = '<option value="">— Select failure mode —</option>';
+  document.getElementById('csScore').selectedIndex = 0;
+  document.getElementById('cpScore').selectedIndex = 0;
+  document.getElementById('ccScore').selectedIndex = 0;
+  document.getElementById('cqScore').selectedIndex = 0;
+  document.getElementById('lScore').selectedIndex = 0;
+  CONFIG.vulnerability.forEach(cat => { const el = document.getElementById('v_'+cat.code); if (el) el.selectedIndex = 0; });
+  document.getElementById('calcTitle').textContent = 'RBP Calculator — Individual Notification';
+  document.getElementById('backBtn').style.display = 'none';
+  document.getElementById('saveBtn').style.display = 'none';
+  calcConsequence(); calcVulnerability(); calcRBP();
+}
+
+function resetBulk() {
+  if (!confirm('Clear all notifications from this shutdown? The shutdown record will be kept.')) return;
+  bulkData = []; filteredBulk = [];
+  if (activeShutdown) activeShutdown.notifications = [];
+  document.getElementById('bulk-results').style.display = 'none';
+  document.getElementById('createSdSection').style.display = 'none';
+  document.getElementById('upload-section').style.display = 'block';
+  document.getElementById('fileInput').value = '';
+  renderShutdownList();
+}
+
+// =============================================
+// EXPORT
+// =============================================
+function exportResults() {
+  const headers = ['Notification','Equipment_ID','Description','Location','Matched_FM','Matched_Effect','Match_Type','C_Score','L_Score','V_Score','RBP_Score','Band','Recommended_Window','Creation_Date','Duration_Hours','Plant','Work_Centre'];
+  const rows = bulkData.map(r => {
+    const win = (r.rbpScore && r.band && r.band !== 'PENDING') ? getBandWindow(r.rbpScore) : '';
+    return [
+      r.notif, r.equipId, r.desc, r.loc, r.matchedFM, r.matchedFE, r.matchType,
+      r.cScore||'', r.lScore||'', r.vScore||'', r.rbpScore||'', r.band,
+      win,
+      r.creationDate||'', r.duration||'',
+      activeShutdown ? (activeShutdown.plant||'') : '',
+      activeShutdown ? (activeShutdown.workCentre||'') : ''
+    ];
+  });
+  const csv = [headers, ...rows].map(r => r.map(c => `"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  const wc = activeShutdown && activeShutdown.workCentre ? '_' + activeShutdown.workCentre.replace(/[^a-zA-Z0-9-]/g,'') : '';
+  const pl = activeShutdown && activeShutdown.plant ? '_' + activeShutdown.plant.replace(/[^a-zA-Z0-9-]/g,'') : '';
+  a.download = 'RBP_Results' + pl + wc + '_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  showNotif('Results exported to CSV');
+}
+
+function downloadSample(e) {
+  e.stopPropagation();
+  const csv = `Notification,Equipment_ID,Equipment_Description,Location,Long_Text,Creation_Date,Duration_Hours
+10456001,ST-3101-BC,Boom Conveyor — Luffing Belt System,Stockyard A — Lump Circuit,Belt splice showing signs of adhesion loss at vulcanised joint — crack observed at splice edge,2026-03-15,50
+10456002,RC-3201-BW,Bucket Wheel Gearbox — Planetary Drive,Stockyard B — Fines Circuit,Elevated vibration on bucket wheel gearbox — suspect bearing failure on planet carrier,2026-03-18,72
+10456003,CD-1101-HY,Hydraulic Clamp System — Wagon Hold-Down,Inloading — Rail Receival,Hydraulic pressure dropping intermittently — possible pump cavitation or seal issue,2026-03-20,16
+10456004,SL-4101-DR,Ship Loader Drive Gearbox,Wharf — Berth 1,High speed shaft bearing noise increasing — vibration trending upward over last 3 weeks,2026-03-22,24
+10456005,ST-3101-SB,Slew Bearing — Radial Rotation Assembly,Stockyard A — Lump Circuit,Foundation bolt loosening detected during walkdown — bolt preload loss,2026-03-25,8`;
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'RBP_Sample_CSV.csv';
+  a.click();
+}
+
+// =============================================
+// CONFIGURATION PAGE
+// =============================================
+function buildConfigPage() {
+  buildCfgConsequence();
+  buildCfgLikelihood();
+  buildCfgVulnerability();
+  buildCfgBands();
+  document.getElementById('cfgShutdownCycle').value = CONFIG.shutdownCycle;
+  document.getElementById('cfgUnsaved').classList.remove('visible');
+}
+
+function buildCfgConsequence() {
+  const tbody = document.getElementById('cfgConseqBody');
+  tbody.innerHTML = '';
+  CONFIG.consequence.forEach((l, i) => {
+    const isTop = l.productionMax === Infinity;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="cfg-score-badge cfg-s${l.score}">${l.score}</span></td>
+      <td><input type="text" value="${l.label}" id="cfgCLabel_${i}" oninput="markUnsaved()" style="width:100%"></td>
+      <td><input type="text" value="${l.safety}" id="cfgCSafety_${i}" oninput="markUnsaved()" style="width:100%"></td>
+      <td>${isTop ? '<em class="text-muted" style="font-size:12px">Auto (above score 4)</em>' : `<input type="number" value="${l.productionMax}" id="cfgCProd_${i}" oninput="markUnsaved()" min="0" style="width:100%">`}</td>
+      <td>${isTop ? '<em class="text-muted" style="font-size:12px">Auto</em>' : `<input type="number" value="${l.costMax}" id="cfgCCost_${i}" oninput="markUnsaved()" min="0" style="width:100%">`}</td>
+      <td>${isTop ? '<em class="text-muted" style="font-size:12px">Auto</em>' : `<input type="number" value="${l.qualityMax}" id="cfgCQual_${i}" oninput="markUnsaved()" min="0" style="width:100%">`}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function buildCfgLikelihood() {
+  const tbody = document.getElementById('cfgLikeliBody');
+  tbody.innerHTML = '';
+  CONFIG.likelihood.forEach((l, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="cfg-score-badge cfg-s${l.score}">${l.score}</span></td>
+      <td><input type="text" value="${l.label}"    id="cfgLLabel_${i}"    oninput="markUnsaved()" style="width:100%"></td>
+      <td><input type="text" value="${l.timeframe}" id="cfgLTime_${i}"     oninput="markUnsaved()" style="width:100%"></td>
+      <td><input type="text" value="${l.sdRelation}" id="cfgLSD_${i}"      oninput="markUnsaved()" style="width:100%"></td>
+      <td><input type="text" value="${l.action}"   id="cfgLAction_${i}"   oninput="markUnsaved()" style="width:100%"></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function buildCfgVulnerability() {
+  const container = document.getElementById('cfgVcatList');
+  container.innerHTML = '';
+  CONFIG.vulnerability.forEach((cat, ci) => {
+    const block = document.createElement('div');
+    block.className = 'vcat-block';
+    block.innerHTML = `
+      <div class="vcat-header" onclick="toggleVcat(${ci})">
+        <span class="vcat-code">${cat.code}</span>
+        <input class="vcat-name-input" type="text" value="${cat.name}" id="cfgVName_${ci}" oninput="markUnsaved(); event.stopPropagation()" onclick="event.stopPropagation()">
+        <div class="vcat-weight-wrap">
+          <span>Weight</span>
+          <input class="vcat-weight-input" type="number" value="${cat.weight}" id="cfgVWeight_${ci}" min="0" max="100" oninput="updateWeightTotal(); markUnsaved(); event.stopPropagation()" onclick="event.stopPropagation()">
+          <span>%</span>
+        </div>
+        <span class="vcat-toggle" id="vcatToggle_${ci}">▼</span>
+      </div>
+      <div class="vcat-body" id="vcatBody_${ci}">
+        <input class="vcat-desc-input" type="text" value="${cat.desc}" id="cfgVDesc_${ci}" placeholder="Description" oninput="markUnsaved()">
+        <table class="vcat-options-table">
+          ${cat.options.map((opt, oi) => `
+            <tr>
+              <td style="width:24px"><span class="cfg-score-badge cfg-s${oi+1}" style="width:20px;height:20px;font-size:10px">${oi+1}</span></td>
+              <td><input type="text" value="${opt}" id="cfgVOpt_${ci}_${oi}" oninput="markUnsaved()" style="width:100%"></td>
+            </tr>`).join('')}
+        </table>
+      </div>`;
+    container.appendChild(block);
+  });
+  updateWeightTotal();
+}
+
+function buildCfgBands() {
+  const container = document.getElementById('cfgBandList');
+  container.innerHTML = '';
+  CONFIG.bands.forEach((b, i) => {
+    const row = document.createElement('div');
+    row.className = 'band-cfg-row';
+    row.innerHTML = `
+      <span><span class="band band-${b.name}">${b.name}</span></span>
+      <input type="number" value="${b.min}" id="cfgBMin_${i}" min="1" max="125" oninput="markUnsaved()" style="width:80px">
+      <input type="text" value="${b.window}" id="cfgBWin_${i}" oninput="markUnsaved()">
+    `;
+    container.appendChild(row);
+  });
+}
+
+function toggleVcat(idx) {
+  const body   = document.getElementById(`vcatBody_${idx}`);
+  const toggle = document.getElementById(`vcatToggle_${idx}`);
+  const isOpen = body.classList.toggle('open');
+  toggle.classList.toggle('open', isOpen);
+}
+
+function updateWeightTotal() {
+  let total = 0;
+  CONFIG.vulnerability.forEach((cat, i) => {
+    const el = document.getElementById(`cfgVWeight_${i}`);
+    total += parseFloat(el?.value || cat.weight) || 0;
+  });
+  const el = document.getElementById('weightTotal');
+  const rounded = Math.round(total * 10) / 10;
+  if (Math.abs(rounded - 100) < 0.1) {
+    el.textContent = '✓ Weights sum to 100%';
+    el.className = 'weight-total ok';
+  } else {
+    el.textContent = `⚠ Weights sum to ${rounded}% — must equal 100%`;
+    el.className = 'weight-total warn';
+  }
+}
+
+function markUnsaved() {
+  document.getElementById('cfgUnsaved').classList.add('visible');
+}
+
+function applyConfig() {
+  // Read site settings
+  const cycle = parseInt(document.getElementById('cfgShutdownCycle').value);
+  if (!cycle || cycle < 1) { showNotif('Invalid shutdown cycle — must be ≥ 1'); return; }
+
+  // Validate weights
+  let weightSum = 0;
+  CONFIG.vulnerability.forEach((cat, i) => { weightSum += parseFloat(document.getElementById(`cfgVWeight_${i}`)?.value || 0); });
+  if (Math.abs(weightSum - 100) > 0.5) { showNotif(`Weights sum to ${Math.round(weightSum*10)/10}% — must equal 100% before applying`); return; }
+
+  // Read consequence
+  const consequence = CONFIG.consequence.map((l, i) => {
+    const isTop = i === CONFIG.consequence.length - 1;
+    return {
+      score: l.score,
+      label:       document.getElementById(`cfgCLabel_${i}`)?.value  || l.label,
+      safety:      document.getElementById(`cfgCSafety_${i}`)?.value || l.safety,
+      productionMax: isTop ? Infinity : parseFloat(document.getElementById(`cfgCProd_${i}`)?.value) || l.productionMax,
+      costMax:       isTop ? Infinity : parseFloat(document.getElementById(`cfgCCost_${i}`)?.value) || l.costMax,
+      qualityMax:    isTop ? Infinity : parseFloat(document.getElementById(`cfgCQual_${i}`)?.value) || l.qualityMax
+    };
+  });
+
+  // Validate consequence thresholds are ascending
+  for (let i = 1; i < consequence.length - 1; i++) {
+    if (consequence[i].productionMax <= consequence[i-1].productionMax) {
+      showNotif(`Production thresholds must increase with score (error at score ${i+1})`); return;
+    }
+  }
+
+  // Read likelihood
+  const likelihood = CONFIG.likelihood.map((l, i) => ({
+    score:      l.score,
+    label:      document.getElementById(`cfgLLabel_${i}`)?.value    || l.label,
+    timeframe:  document.getElementById(`cfgLTime_${i}`)?.value     || l.timeframe,
+    sdRelation: document.getElementById(`cfgLSD_${i}`)?.value       || l.sdRelation,
+    action:     document.getElementById(`cfgLAction_${i}`)?.value   || l.action
+  }));
+
+  // Read vulnerability
+  const vulnerability = CONFIG.vulnerability.map((cat, ci) => ({
+    code:    cat.code,
+    name:    document.getElementById(`cfgVName_${ci}`)?.value   || cat.name,
+    desc:    document.getElementById(`cfgVDesc_${ci}`)?.value   || cat.desc,
+    weight:  parseFloat(document.getElementById(`cfgVWeight_${ci}`)?.value) || cat.weight,
+    options: cat.options.map((opt, oi) => document.getElementById(`cfgVOpt_${ci}_${oi}`)?.value || opt)
+  }));
+
+  // Read bands
+  const bands = CONFIG.bands.map((b, i) => ({
+    name:   b.name,
+    min:    parseInt(document.getElementById(`cfgBMin_${i}`)?.value) || b.min,
+    window: document.getElementById(`cfgBWin_${i}`)?.value || b.window
+  }));
+
+  // Apply to CONFIG
+  CONFIG.shutdownCycle  = cycle;
+  CONFIG.consequence    = consequence;
+  CONFIG.likelihood     = likelihood;
+  CONFIG.vulnerability  = vulnerability;
+  CONFIG.bands          = bands;
+
+  // Rebuild all dynamic elements
+  buildAllFromConfig();
+
+  document.getElementById('cfgUnsaved').classList.remove('visible');
+  showNotif('Configuration applied — all scoring criteria updated ✓');
+}
+
+function resetConfig() {
+  if (!confirm('Reset all scoring criteria to factory defaults? This cannot be undone.')) return;
+  CONFIG = deepCopy(DEFAULT_CONFIG);
+  buildAllFromConfig();
+  buildConfigPage();
+  showNotif('Configuration reset to defaults ✓');
+}
+
+// =============================================
+// NOTIFICATIONS
+// =============================================
+function showNotif(msg) {
+  const n = document.getElementById('notification');
+  n.textContent = msg;
+  n.classList.add('show');
+  setTimeout(() => n.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
